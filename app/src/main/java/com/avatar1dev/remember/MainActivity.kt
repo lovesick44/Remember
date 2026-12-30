@@ -99,7 +99,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var trailTasks: LinearLayout
     private lateinit var trailNoTasks: TextView
     private lateinit var trailNoteText: TextView
-    private lateinit var trailNoteButton: View
+    private lateinit var trailNoteButton: TextView
     private lateinit var trailSealedTitle: TextView
     private lateinit var trailSealedText: TextView
     private lateinit var trailSealButton: View

@@ -57,6 +57,7 @@ object TrailStore {
     private const val KEY_LOG = "trail_log"
     private const val KEY_START = "trail_start"
     private const val KEY_RELICS = "trail_relics"
+    private const val KEY_CARRIED = "trail_carried"
 
     private val RELICS = listOf("Firefly lantern", "Lotus bell", "Moss cloak", "Moon compass", "Bamboo flute")
 
