@@ -28,7 +28,10 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.EditText
+import android.graphics.Typeface
+import android.util.TypedValue
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -47,7 +50,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import java.text.SimpleDateFormat
@@ -77,8 +79,34 @@ class MainActivity : AppCompatActivity() {
     private lateinit var countLabel: TextView
     private lateinit var scheduleEmpty: View
     private lateinit var bottomNav: BottomNavigationView
-    private lateinit var fabAdd: FloatingActionButton
-    private lateinit var fabMic: FloatingActionButton
+    private lateinit var fabDock: View
+    private lateinit var fabAdd: ImageButton
+    private lateinit var fabMic: ImageButton
+    private lateinit var callersContainer: View
+    private lateinit var callerNowAvatar: ImageView
+    private lateinit var callerNowName: TextView
+    private lateinit var callerNowMeta: TextView
+    private lateinit var callerNowPreview: View
+    private lateinit var callerGroups: LinearLayout
+    private lateinit var settingsGear: ImageButton
+    private lateinit var settingsBack: ImageButton
+    private lateinit var settingsEyebrow: TextView
+    private lateinit var settingsTitle: TextView
+    private lateinit var settingsHint: TextView
+    private lateinit var settingsGrid: LinearLayout
+    private lateinit var settingsDetail: View
+    private lateinit var paneAlerts: View
+    private lateinit var paneAppearance: View
+    private lateinit var paneCaller: View
+    private lateinit var paneCheckin: View
+    private lateinit var paneTest: View
+    private lateinit var paneAbout: View
+    private lateinit var testCallButton: MaterialButton
+    private lateinit var testNotifyButton: MaterialButton
+    private lateinit var callerOpenButton: MaterialButton
+    private lateinit var aboutVoiceSettingsButton: MaterialButton
+    private var popupAllowed = false
+    private var notifAllowed = false
 
     // Old Road
     private lateinit var trailMap: TrailMapView
@@ -114,7 +142,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dynamicColorSwitch: MaterialSwitch
     private lateinit var dynamicColorSummary: TextView
     private lateinit var voiceStatus: TextView
-    private lateinit var voiceList: LinearLayout
     private lateinit var testVoiceButton: MaterialButton
     private lateinit var ttsSettingsButton: MaterialButton
     private lateinit var popupCard: ViewGroup
@@ -134,6 +161,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pipSummary: TextView
 
     private var currentTab = 0
+    private var settingsOpen = false
+    private var settingsPane = PANE_HOME
+    private var settingsVersion = ""
+    private val tileValues = HashMap<Int, TextView>()
     private var chosenAt: Long = 0L
     private var chosenRepeat: Int = Reminder.REPEAT_NONE
     private var chosenAlert: String = Reminder.ALERT_CALL
@@ -215,14 +246,37 @@ class MainActivity : AppCompatActivity() {
         countLabel = findViewById(R.id.countLabel)
         scheduleEmpty = findViewById(R.id.scheduleEmpty)
         bottomNav = findViewById(R.id.bottomNav)
+        fabDock = findViewById(R.id.fabDock)
         fabAdd = findViewById(R.id.fabAdd)
         fabMic = findViewById(R.id.fabMic)
+        callersContainer = findViewById(R.id.callersContainer)
+        callerNowAvatar = findViewById(R.id.callerNowAvatar)
+        callerNowName = findViewById(R.id.callerNowName)
+        callerNowMeta = findViewById(R.id.callerNowMeta)
+        callerNowPreview = findViewById(R.id.callerNowPreview)
+        callerGroups = findViewById(R.id.callerGroups)
+        settingsGear = findViewById(R.id.settingsGear)
+        settingsBack = findViewById(R.id.settingsBack)
+        settingsEyebrow = findViewById(R.id.settingsEyebrow)
+        settingsTitle = findViewById(R.id.settingsTitle)
+        settingsHint = findViewById(R.id.settingsHint)
+        settingsGrid = findViewById(R.id.settingsGrid)
+        settingsDetail = findViewById(R.id.settingsDetail)
+        paneAlerts = findViewById(R.id.settingsPaneAlerts)
+        paneAppearance = findViewById(R.id.settingsPaneAppearance)
+        paneCaller = findViewById(R.id.settingsPaneCaller)
+        paneCheckin = findViewById(R.id.settingsPaneCheckin)
+        paneTest = findViewById(R.id.settingsPaneTest)
+        paneAbout = findViewById(R.id.settingsPaneAbout)
+        testCallButton = findViewById(R.id.testCallButton)
+        testNotifyButton = findViewById(R.id.testNotifyButton)
+        callerOpenButton = findViewById(R.id.callerOpenButton)
+        aboutVoiceSettingsButton = findViewById(R.id.aboutVoiceSettingsButton)
         bindRoadViews()
 
         dynamicColorSwitch = findViewById(R.id.dynamicColorSwitch)
         dynamicColorSummary = findViewById(R.id.dynamicColorSummary)
         voiceStatus = findViewById(R.id.voiceStatus)
-        voiceList = findViewById(R.id.voiceList)
         testVoiceButton = findViewById(R.id.testVoiceButton)
         ttsSettingsButton = findViewById(R.id.ttsSettingsButton)
         popupCard = findViewById(R.id.popupCard)
@@ -267,6 +321,15 @@ class MainActivity : AppCompatActivity() {
 
         fabAdd.setOnClickListener { showReminderSheet(null) }
         fabMic.setOnClickListener { onMicFab() }
+
+        // SETTINGS (gear at the top right)
+        settingsGear.setOnClickListener { openSettings() }
+        settingsBack.setOnClickListener { showSettingsHome() }
+        callerOpenButton.setOnClickListener { openCallersTab() }
+        aboutVoiceSettingsButton.setOnClickListener { openPhoneVoiceSettings() }
+        testCallButton.setOnClickListener { scheduleTestRing(call = true) }
+        testNotifyButton.setOnClickListener { scheduleTestRing(call = false) }
+        callerNowPreview.setOnClickListener { previewSelectedCaller() }
 
         // VOICE CHECK-IN + PIP
         voiceCheckinSwitch.isChecked = AppPrefs.voiceCheckin(this)
@@ -321,13 +384,16 @@ class MainActivity : AppCompatActivity() {
             ""
         }
         versionLabel.text = version
+        settingsVersion = version
+        refreshCallStatus()
+        buildSettingsGrid()
 
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_today -> showTab(0)
                 R.id.nav_all -> showTab(1)
                 R.id.nav_road -> showTab(2)
-                R.id.nav_settings -> showTab(3)
+                R.id.nav_callers -> showTab(3)
                 else -> false
             }
         }
@@ -339,29 +405,34 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTab(index: Int): Boolean {
         currentTab = index
-        homeContainer.visibility = if (index == 0) View.VISIBLE else View.GONE
-        allContainer.visibility = if (index == 1) View.VISIBLE else View.GONE
-        roadContainer.visibility = if (index == 2) View.VISIBLE else View.GONE
-        settingsContainer.visibility = if (index == 3) View.VISIBLE else View.GONE
-        val showAdd = index == 0 || index == 1
-        fabAdd.visibility = if (showAdd) View.VISIBLE else View.GONE
-        fabMic.visibility = if (showAdd) View.VISIBLE else View.GONE
+        settingsOpen = false
+        renderState()
         if (index == 2) {
             TrailStore.sync(this)
             refreshRoad()
         }
-        if (index == 3) {
-            refreshCallStatus()
-            initTts()
-        }
+        if (index == 3) refreshCallers()
         refresh(animate = false)
         return true
+    }
+
+    // Shows the active tab, or the Settings overlay when it is open.
+    private fun renderState() {
+        homeContainer.visibility = if (!settingsOpen && currentTab == 0) View.VISIBLE else View.GONE
+        allContainer.visibility = if (!settingsOpen && currentTab == 1) View.VISIBLE else View.GONE
+        roadContainer.visibility = if (!settingsOpen && currentTab == 2) View.VISIBLE else View.GONE
+        callersContainer.visibility = if (!settingsOpen && currentTab == 3) View.VISIBLE else View.GONE
+        settingsContainer.visibility = if (settingsOpen) View.VISIBLE else View.GONE
+        settingsGear.visibility = if (settingsOpen) View.GONE else View.VISIBLE
+        bottomNav.visibility = if (settingsOpen) View.GONE else View.VISIBLE
+        val showDock = !settingsOpen && (currentTab == 0 || currentTab == 1)
+        fabDock.visibility = if (showDock) View.VISIBLE else View.GONE
     }
 
     override fun onResume() {
         super.onResume()
         applySystemBars()
-        if (currentTab == 3) refreshCallStatus()
+        if (currentTab == 3 && tts != null) refreshCallers()
         if (currentTab == 2) {
             TrailStore.sync(this)
             refreshRoad()
@@ -708,6 +779,8 @@ class MainActivity : AppCompatActivity() {
         popupStatus.setTextColor(
             ContextCompat.getColor(this, if (newPopupOk) R.color.brand_primary else R.color.call_red)
         )
+        popupAllowed = newPopupOk
+        notifAllowed = granted
         popupSettingsButton.visibility = if (newPopupOk) View.GONE else View.VISIBLE
         popupNote.setText(if (newPopupOk) R.string.popup_note_on else R.string.popup_note_off)
         notifStatus.setText(if (granted) R.string.status_on else R.string.status_off)
@@ -741,6 +814,177 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---- Settings: tile grid + panes ----
+
+    private data class SettingsTile(
+        val pane: Int,
+        val iconRes: Int,
+        val titleRes: Int,
+        val descRes: Int
+    )
+
+    private fun settingsTiles(): List<SettingsTile> = listOf(
+        SettingsTile(PANE_ALERTS, R.drawable.ic_bell, R.string.settings_tile_alerts, R.string.settings_tile_alerts_desc),
+        SettingsTile(PANE_APPEARANCE, R.drawable.ic_palette, R.string.settings_tile_appearance, R.string.settings_tile_appearance_desc),
+        SettingsTile(PANE_CALLER, R.drawable.ic_call, R.string.settings_tile_caller, R.string.settings_tile_caller_desc),
+        SettingsTile(PANE_CHECKIN, R.drawable.ic_mic, R.string.settings_tile_checkin, R.string.settings_tile_checkin_desc),
+        SettingsTile(PANE_TEST, R.drawable.ic_play, R.string.settings_tile_test, R.string.settings_tile_test_desc),
+        SettingsTile(PANE_ABOUT, R.drawable.ic_info, R.string.settings_tile_about, R.string.settings_tile_about_desc)
+    )
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    // Two-column grid of tiles: Alerts, Appearance, Caller voice, Check-in & Pip, Test call, About.
+    private fun buildSettingsGrid() {
+        settingsGrid.removeAllViews()
+        tileValues.clear()
+        val inflater = LayoutInflater.from(this)
+        val gap = dp(10)
+        val tiles = settingsTiles()
+        var i = 0
+        while (i < tiles.size) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setBaselineAligned(false)
+            row.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            for (col in 0 until 2) {
+                val tile = tiles.getOrNull(i + col)
+                val cell = inflater.inflate(R.layout.item_settings_tile, row, false)
+                val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                if (col == 0) lp.marginEnd = gap / 2 else lp.marginStart = gap / 2
+                if (i + 2 < tiles.size) lp.bottomMargin = gap
+                cell.layoutParams = lp
+                if (tile != null) {
+                    cell.findViewById<ImageView>(R.id.tileIcon).setImageResource(tile.iconRes)
+                    cell.findViewById<TextView>(R.id.tileTitle).setText(tile.titleRes)
+                    cell.findViewById<TextView>(R.id.tileSub).setText(tile.descRes)
+                    tileValues[tile.pane] = cell.findViewById(R.id.tileValue)
+                    cell.setOnClickListener { showSettingsPane(tile.pane) }
+                } else {
+                    cell.visibility = View.INVISIBLE
+                    cell.isClickable = false
+                }
+                row.addView(cell)
+            }
+            settingsGrid.addView(row)
+            i += 2
+        }
+        refreshSettingsTiles()
+    }
+
+    private fun refreshSettingsTiles() {
+        tileValues[PANE_ALERTS]?.text =
+            if (popupAllowed && notifAllowed) getString(R.string.status_on) else getString(R.string.status_off)
+        tileValues[PANE_APPEARANCE]?.text = when (AppPrefs.themeMode(this)) {
+            AppPrefs.THEME_LIGHT -> getString(R.string.theme_light)
+            AppPrefs.THEME_DARK -> getString(R.string.theme_dark)
+            else -> getString(R.string.theme_auto)
+        }
+        val selectedName = AppPrefs.voiceName(this)
+        val selected = realVoices.firstOrNull { it.name == selectedName } ?: realVoices.firstOrNull()
+        tileValues[PANE_CALLER]?.text = selected?.let {
+            getString(R.string.caller_voice_value_fmt, it.label, realVoices.size)
+        } ?: getString(R.string.voice_status_loading)
+        val checkin = AppPrefs.voiceCheckin(this)
+        val pip = AppPrefs.pipEnabled(this)
+        tileValues[PANE_CHECKIN]?.text = when {
+            checkin && pip -> getString(R.string.checkin_value_on_pip)
+            checkin -> getString(R.string.checkin_value_on)
+            pip -> getString(R.string.checkin_value_pip)
+            else -> getString(R.string.status_off)
+        }
+        tileValues[PANE_TEST]?.text = getString(R.string.settings_tile_try)
+        tileValues[PANE_ABOUT]?.text = settingsVersion
+    }
+
+    private fun openSettings() {
+        refreshCallStatus()
+        settingsOpen = true
+        showSettingsHome()
+        renderState()
+    }
+
+    private fun closeSettings() {
+        settingsOpen = false
+        renderState()
+    }
+
+    private fun showSettingsHome() {
+        settingsPane = PANE_HOME
+        settingsBack.visibility = View.GONE
+        settingsEyebrow.setText(R.string.app_name)
+        settingsTitle.setText(R.string.tab_settings)
+        settingsHint.visibility = View.VISIBLE
+        settingsGrid.visibility = View.VISIBLE
+        settingsDetail.visibility = View.GONE
+        for (pane in listOf(paneAlerts, paneAppearance, paneCaller, paneCheckin, paneTest, paneAbout)) {
+            pane.visibility = View.GONE
+        }
+        refreshCallStatus()
+        refreshSettingsTiles()
+    }
+
+    private fun showSettingsPane(pane: Int) {
+        settingsPane = pane
+        settingsBack.visibility = View.VISIBLE
+        settingsEyebrow.setText(R.string.tab_settings)
+        settingsTitle.setText(
+            when (pane) {
+                PANE_ALERTS -> R.string.settings_tile_alerts
+                PANE_APPEARANCE -> R.string.settings_tile_appearance
+                PANE_CALLER -> R.string.settings_tile_caller
+                PANE_CHECKIN -> R.string.settings_tile_checkin
+                PANE_TEST -> R.string.settings_tile_test
+                else -> R.string.settings_tile_about
+            }
+        )
+        settingsHint.visibility = View.GONE
+        settingsGrid.visibility = View.GONE
+        settingsDetail.visibility = View.VISIBLE
+        paneAlerts.visibility = if (pane == PANE_ALERTS) View.VISIBLE else View.GONE
+        paneAppearance.visibility = if (pane == PANE_APPEARANCE) View.VISIBLE else View.GONE
+        paneCaller.visibility = if (pane == PANE_CALLER) View.VISIBLE else View.GONE
+        paneCheckin.visibility = if (pane == PANE_CHECKIN) View.VISIBLE else View.GONE
+        paneTest.visibility = if (pane == PANE_TEST) View.VISIBLE else View.GONE
+        paneAbout.visibility = if (pane == PANE_ABOUT) View.VISIBLE else View.GONE
+        if (pane == PANE_ALERTS) refreshCallStatus()
+    }
+
+    private fun openCallersTab() {
+        settingsOpen = false
+        renderState()
+        bottomNav.selectedItemId = R.id.nav_callers
+        if (currentTab != 3) showTab(3)
+    }
+
+    // Test call / test notification: adds a one-time reminder 5 seconds from now and schedules it,
+    // so the real alarm, call screen and notification path is tested.
+    private fun scheduleTestRing(call: Boolean) {
+        if (needsNotificationPermission()) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            Toast.makeText(this, R.string.msg_notif_needed_test, Toast.LENGTH_LONG).show()
+            return
+        }
+        val title = getString(R.string.test_call_title)
+        val r = ReminderStore.add(
+            this,
+            title = title,
+            at = System.currentTimeMillis() + TEST_RING_DELAY_MS,
+            repeat = Reminder.REPEAT_NONE,
+            alertType = if (call) Reminder.ALERT_CALL else Reminder.ALERT_NOTIFY
+        )
+        AlarmScheduler.schedule(this, r)
+        Toast.makeText(
+            this,
+            if (call) R.string.msg_test_call_soon else R.string.msg_test_notify_soon,
+            Toast.LENGTH_SHORT
+        ).show()
+        refresh(animate = false)
+    }
+
     // ---- Settings: voice ----
 
     private fun initTts() {
@@ -762,11 +1006,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---- Callers tab: who rings you ----
+
+    private fun refreshCallers() {
+        if (tts == null) {
+            initTts()
+            return
+        }
+        if (ttsReady) {
+            updateCallerNow()
+            updateVoiceSelection()
+        }
+        refreshSettingsTiles()
+    }
+
     private fun populateVoices() {
         val engine = tts ?: return
         realVoices = Voices.available(engine, Locale.getDefault())
         if (realVoices.isEmpty()) {
             voiceStatus.setText(R.string.voice_status_empty)
+            callerGroups.removeAllViews()
+            updateCallerNow()
             return
         }
 
@@ -783,34 +1043,153 @@ class MainActivity : AppCompatActivity() {
             AppPrefs.setVoice(this, first.name, first.isFemale)
         }
 
-        // Vertical list: one row per real voice with its name, gender, online state and a play button.
-        voiceList.removeAllViews()
-        val inflater = LayoutInflater.from(this)
-        for (voice in realVoices) {
-            val row = inflater.inflate(R.layout.item_voice, voiceList, false)
-            row.tag = voice
-            row.findViewById<TextView>(R.id.voiceName).text = voice.label
-            row.findViewById<TextView>(R.id.voiceMeta).text = voiceMeta(voice)
-            row.setOnClickListener { selectVoice(voice) }
-            row.findViewById<ImageButton>(R.id.voicePlay).setOnClickListener { previewVoice(voice) }
-            voiceList.addView(row)
+        // Groups: Studio (only when the phone lists those voices), the phone's own accent, other accents.
+        val here = Voices.localeLabel(Locale.getDefault())
+        val studio = realVoices.filter { it.studio }
+        val local = realVoices.filter { !it.studio && it.localeLabel == here }
+        val other = realVoices.filter { !it.studio && it.localeLabel != here }
+        callerGroups.removeAllViews()
+        if (studio.isNotEmpty()) {
+            addCallerGroup(getString(R.string.caller_group_studio), getString(R.string.caller_group_studio_tag), studio)
         }
+        if (local.isNotEmpty()) {
+            addCallerGroup(getString(R.string.caller_group_local_fmt, here), null, local)
+        }
+        if (other.isNotEmpty()) {
+            addCallerGroup(getString(R.string.caller_group_other), null, other)
+        }
+        updateCallerNow()
         updateVoiceSelection()
+        refreshSettingsTiles()
     }
 
-    private fun voiceMeta(voice: RealVoice): String {
-        val gender = when (voice.gender) {
-            "Male" -> getString(R.string.voice_gender_male)
-            "Female" -> getString(R.string.voice_gender_female)
-            else -> getString(R.string.voice_gender_other)
+    // Section label (with an optional tag) and a two-column grid of caller tiles with avatars.
+    private fun addCallerGroup(title: String, tag: String?, voices: List<RealVoice>) {
+        val pad = dp(10)
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        val lpHeader = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        lpHeader.topMargin = dp(16)
+        lpHeader.bottomMargin = dp(8)
+        header.layoutParams = lpHeader
+
+        val label = TextView(this)
+        label.text = title.uppercase(Locale.getDefault())
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        label.letterSpacing = 0.12f
+        label.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        header.addView(label)
+
+        if (tag != null) {
+            val chip = TextView(this)
+            chip.text = tag
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+            chip.setTextColor(ContextCompat.getColor(this, R.color.brand_on_primary_container))
+            chip.setBackgroundResource(R.drawable.bg_chip_accent)
+            chip.setPadding(dp(8), dp(3), dp(8), dp(3))
+            val lpChip = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lpChip.marginStart = dp(8)
+            header.addView(chip, lpChip)
         }
+        callerGroups.addView(header)
+
+        val inflater = LayoutInflater.from(this)
+        var i = 0
+        while (i < voices.size) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setBaselineAligned(false)
+            val lpRow = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lpRow.bottomMargin = pad
+            row.layoutParams = lpRow
+            for (col in 0 until 2) {
+                val voice = voices.getOrNull(i + col)
+                if (voice == null) {
+                    val spacer = View(this)
+                    val lpSpacer = LinearLayout.LayoutParams(0, 1, 1f)
+                    if (col == 0) lpSpacer.marginEnd = pad / 2 else lpSpacer.marginStart = pad / 2
+                    row.addView(spacer, lpSpacer)
+                    continue
+                }
+                val tile = inflater.inflate(R.layout.item_caller_tile, row, false)
+                tile.tag = voice
+                val lpTile = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                if (col == 0) lpTile.marginEnd = pad / 2 else lpTile.marginStart = pad / 2
+                tile.layoutParams = lpTile
+                tile.findViewById<TextView>(R.id.callerName).text = voice.label
+                tile.findViewById<TextView>(R.id.callerMeta).text = voiceMeta(voice)
+                tile.findViewById<ImageView>(R.id.callerAvatar).setImageBitmap(
+                    Avatars.bitmap(this, voice.isFemale, voice.name.hashCode(), 160)
+                )
+                tile.setOnClickListener { selectVoice(voice) }
+                tile.findViewById<ImageButton>(R.id.callerPlay).setOnClickListener { previewVoice(voice) }
+                row.addView(tile)
+            }
+            callerGroups.addView(row)
+            i += 2
+        }
+    }
+
+    private fun updateCallerNow() {
+        val selectedName = AppPrefs.voiceName(this)
+        val voice = realVoices.firstOrNull { it.name == selectedName } ?: realVoices.firstOrNull()
+        if (voice == null) {
+            callerNowName.setText(R.string.caller_your)
+            callerNowMeta.setText(R.string.voice_status_loading)
+            callerNowAvatar.setImageResource(R.drawable.ic_avatar_male)
+            return
+        }
+        callerNowName.text = voice.label
+        callerNowMeta.text = callerMeta(voice)
+        callerNowAvatar.setImageBitmap(Avatars.bitmap(this, voice.isFemale, voice.name.hashCode(), 180))
+    }
+
+    private fun previewSelectedCaller() {
+        val selectedName = AppPrefs.voiceName(this)
+        val voice = realVoices.firstOrNull { it.name == selectedName } ?: realVoices.firstOrNull()
+        if (voice != null) previewVoice(voice)
+    }
+
+    private fun voiceGender(voice: RealVoice): String = when (voice.gender) {
+        "Male" -> getString(R.string.voice_gender_male)
+        "Female" -> getString(R.string.voice_gender_female)
+        else -> getString(R.string.voice_gender_other)
+    }
+
+    // Tile meta: "Male · On-device" or "Female · Studio".
+    private fun voiceMeta(voice: RealVoice): String {
+        val mode = when {
+            voice.studio -> getString(R.string.voice_studio)
+            voice.online -> getString(R.string.voice_online)
+            else -> getString(R.string.voice_offline)
+        }
+        return voiceGender(voice) + " · " + mode
+    }
+
+    // Featured card meta: "Male · English (India) · On-device".
+    private fun callerMeta(voice: RealVoice): String {
         val mode = if (voice.online) getString(R.string.voice_online) else getString(R.string.voice_offline)
-        return gender + " · " + mode
+        return if (voice.localeLabel.isEmpty()) {
+            voiceGender(voice) + " · " + mode
+        } else {
+            voiceGender(voice) + " · " + voice.localeLabel + " · " + mode
+        }
     }
 
     private fun selectVoice(voice: RealVoice) {
         AppPrefs.setVoice(this, voice.name, voice.isFemale)
         updateVoiceSelection()
+        updateCallerNow()
+        refreshSettingsTiles()
     }
 
     // Plays a short sample with the tapped voice without changing the chosen caller voice.
@@ -823,12 +1202,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateVoiceSelection() {
         val selected = AppPrefs.voiceName(this)
-        for (i in 0 until voiceList.childCount) {
-            val row = voiceList.getChildAt(i)
-            val voice = row.tag as? RealVoice ?: continue
-            val isSelected = voice.name == selected
-            row.setBackgroundResource(if (isSelected) R.drawable.bg_voice_row_selected else R.drawable.bg_voice_row)
-            row.findViewById<View>(R.id.voiceCheck).visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
+        for (g in 0 until callerGroups.childCount) {
+            val group = callerGroups.getChildAt(g) as? ViewGroup ?: continue
+            for (r in 0 until group.childCount) {
+                val row = group.getChildAt(r) as? ViewGroup ?: continue
+                for (c in 0 until row.childCount) {
+                    val tile = row.getChildAt(c)
+                    val voice = tile.tag as? RealVoice ?: continue
+                    val isSelected = voice.name == selected
+                    tile.setBackgroundResource(
+                        if (isSelected) R.drawable.bg_caller_tile_selected else R.drawable.bg_caller_tile
+                    )
+                    tile.findViewById<View>(R.id.callerCheck).visibility =
+                        if (isSelected) View.VISIBLE else View.GONE
+                }
+            }
         }
     }
 
@@ -1375,6 +1763,14 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    override fun onBackPressed() {
+        if (settingsOpen) {
+            if (settingsPane != PANE_HOME) showSettingsHome() else closeSettings()
+            return
+        }
+        super.onBackPressed()
+    }
+
     // ---- System bars / insets ----
 
     private fun applySystemBars() {
@@ -1434,5 +1830,13 @@ class MainActivity : AppCompatActivity() {
         private const val PREFS_NAME = "remember_prefs"
         private const val KEY_ASKED_NOTIF = "asked_notif"
         private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
+        private const val TEST_RING_DELAY_MS = 5000L
+        private const val PANE_HOME = 0
+        private const val PANE_ALERTS = 1
+        private const val PANE_APPEARANCE = 2
+        private const val PANE_CALLER = 3
+        private const val PANE_CHECKIN = 4
+        private const val PANE_TEST = 5
+        private const val PANE_ABOUT = 6
     }
 }

@@ -224,4 +224,47 @@
     <string name="call_pip_speaking">Pip is reading your reminder…</string>
     <string name="call_pip_listening">Pip is listening. Say “Done” or “Not yet”.</string>
     <string name="call_pip_shrug">Pip is still learning to listen. Tap Done or Not yet.</string>
+
+    <!-- v0.2.3: Callers tab, gear + tile Settings, real voice personas -->
+    <string name="tab_callers">Callers</string>
+    <string name="cd_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="callers_eyebrow">Who rings you</string>
+    <string name="callers_subtitle">Pick who calls you. Every caller is a real voice built into this phone.</string>
+    <string name="caller_your">Your caller</string>
+    <string name="caller_hear_sample">Hear sample</string>
+    <string name="caller_group_studio">Studio · Android 17 GenAI</string>
+    <string name="caller_group_studio_tag">Pixel 8+ / S25+</string>
+    <string name="caller_group_local_fmt">On this phone · %1$s</string>
+    <string name="caller_group_other">Other accents on this phone</string>
+    <string name="voice_studio">Studio</string>
+    <string name="settings_hint">Tap a tile to open it.</string>
+    <string name="settings_tile_alerts">Alerts</string>
+    <string name="settings_tile_alerts_desc">Pop-up call and notifications</string>
+    <string name="settings_tile_appearance">Appearance</string>
+    <string name="settings_tile_appearance_desc">Theme and colour</string>
+    <string name="settings_tile_caller">Caller voice</string>
+    <string name="settings_tile_caller_desc">Who calls you</string>
+    <string name="settings_tile_checkin">Check-in &amp; Pip</string>
+    <string name="settings_tile_checkin_desc">Spoken Done and Pip</string>
+    <string name="settings_tile_test">Test call</string>
+    <string name="settings_tile_test_desc">See how a call looks</string>
+    <string name="settings_tile_about">About</string>
+    <string name="settings_tile_about_desc">Version and voice engine</string>
+    <string name="settings_tile_try">Try</string>
+    <string name="caller_pane_note">Pick who calls you in the Callers tab. Each caller is a real voice built into this phone, with its own avatar.</string>
+    <string name="action_open_callers">Open Callers</string>
+    <string name="test_pane_note">Rings your phone in 5 seconds with your chosen caller and voice, so you can check the call screen and the notification.</string>
+    <string name="test_call_now">Ring me in 5 seconds</string>
+    <string name="test_notify_now">Send a test notification</string>
+    <string name="about_note">Voices come from the text-to-speech engine on this phone. Studio voices are the Android 17 GenAI voices and appear only on phones that offer them. Caller names are friendly labels for the engine\'s speaker codes.</string>
+    <string name="msg_test_call_soon">Your test call will ring in 5 seconds.</string>
+    <string name="msg_test_notify_soon">Test notification will arrive in 5 seconds.</string>
+    <string name="msg_notif_needed_test">Allow notifications first, then tap the test again.</string>
+    <string name="test_call_title">Test call</string>
+    <string name="test_call_speech">Hi. This is your test call. Everything is working.</string>
+    <string name="caller_voice_value_fmt">%1$s · %2$d on phone</string>
+    <string name="checkin_value_on">Spoken check-in</string>
+    <string name="checkin_value_on_pip">Check-in + Pip</string>
+    <string name="checkin_value_pip">Pip only</string>
 </resources>

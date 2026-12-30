@@ -8,7 +8,9 @@ An Android reminder app that calls you.
 - **Snooze** rings the same reminder again 10 minutes later. A repeating reminder then goes back to its normal schedule; a one-time reminder is done after the snooze.
 - **Today** tab: countdown to your next reminder and the reminders left later today.
 - **All** tab: every reminder grouped by day. Tap a reminder to edit it, use the switch to turn it on or off, long-press for Star / Delete.
-- **Settings** tab: alert permissions (full-screen call popup, notifications), caller voice picked from a vertical list (each voice has a real name like Aarav or Ananya, shows Male/Female and On-device/Online, and has a play button for a sample), a test button, theme (Auto / Light / Dark), dynamic colour on Android 12+, and app version.
+- **Callers** tab (4th tab): who rings you. A featured card shows your chosen caller, and below it every voice the phone's speech engine offers is shown as a tile with an avatar, a friendly name (like Arjun, Ananya or Diya), Male/Female, the accent and On-device/Online. Tap a tile to make that voice your caller, tap the play badge for a short sample. Voices are grouped into Studio (only when your phone lists Google's Studio voices, e.g. Pixel 8+ or Galaxy S25+), your phone's own accent, and other accents. Voices come from Android's built-in speech engine; names are friendly labels mapped from the engine's voice codes.
+- **Settings** (gear at the top right): a two-column grid of tiles, each opening its own pane — Alerts (full-screen call popup + notification permissions), Appearance (theme Auto / Light / Dark, dynamic colour on Android 12+), Caller voice (shortcut to the Callers tab), Check-in & Pip, Test (send a test call or test notification 5 seconds from now), About (app version and link to the phone's Text-to-speech settings).
+- **Single + / mic dock**: one floating pill on Today and All with the add (+) button and the record (mic) button side by side.
 - **Road** tab ("The Old Road"): a jungle journey where every day is a stone on the map. Green stones are fully done, amber stones were missed, grey stones are rest days, and gates every 15 days are marked with ◆. Walked days earn relics, chapters (Fig Roots, Lotus Marsh, Canopy Walk, Moon Highlands) advance along the path, and each day holds its tasks, note, missed-yesterday carry-over ("Bring to today") and sealed notes that open 15 days later.
 - **Pip the pangolin**: a small companion drawn on the call screen and on today's stone; Pip reacts to what is done, waiting or missed. You can turn Pip off in Settings → Check-in & Pip.
 - **Add by voice**: tap the mic button on the Today/All tabs and say a reminder ("Remind me to call mom tomorrow at 7 pm"). The reminder sheet opens prefilled with the title and time; a note field is available too.
@@ -27,7 +29,7 @@ A new build starts on every push to `main`.
 ## First run on the phone
 
 Allow notifications when asked. Allow exact alarms when asked, so reminders fire on time.
-On Android 14 and later, allow full-screen notifications (Settings tab → Alerts) to see the call screen on the lock screen.
+On Android 14 and later, allow full-screen notifications (gear → Settings → Alerts) to see the call screen on the lock screen.
 
 ## Tech
 
