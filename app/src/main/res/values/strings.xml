@@ -227,7 +227,6 @@
 
     <!-- v0.2.3: Callers tab, gear + tile Settings, real voice personas -->
     <string name="tab_callers">Callers</string>
-    <string name="cd_settings">Settings</string>
     <string name="action_back">Back</string>
     <string name="callers_eyebrow">Who rings you</string>
     <string name="callers_subtitle">Pick who calls you. Every caller is a real voice built into this phone.</string>
