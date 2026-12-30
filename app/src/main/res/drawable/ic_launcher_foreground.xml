@@ -5,45 +5,128 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.9"
-        android:scaleY="0.9">
+    <!-- Soft shadow on the jungle floor -->
+    <path
+        android:fillColor="#59000000"
+        android:pathData="M31.50,72.80 a24.00,3.00 0 1,0 48.00,0 a24.00,3.00 0 1,0 -48.00,0 z" />
 
-        <!-- Bell silhouette with negative-space phone handset cutout -->
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M54,29.5 C52.1,29.5 50.6,31.0 50.6,32.9 L50.6,34.1 C42.9,35.7 37.8,42.3 37.8,50.5 L37.8,59.4 L34.3,63.3 C33.0,64.8 34.0,67.2 36.0,67.2 L72.0,67.2 C74.0,67.2 75.0,64.8 73.7,63.3 L70.2,59.4 L70.2,50.5 C70.2,42.3 65.1,35.7 57.4,34.1 L57.4,32.9 C57.4,31.0 55.9,29.5 54,29.5 Z M48.3,50.8 C49.9,53.8 52.3,56.2 55.3,57.8 L57.5,55.6 C57.8,55.3 58.2,55.2 58.6,55.3 C59.8,55.7 61.1,55.9 62.4,55.9 C63.0,55.9 63.5,56.4 63.5,57.0 L63.5,60.5 C63.5,61.1 63.0,61.6 62.4,61.6 C52.5,61.6 44.5,53.6 44.5,43.7 C44.5,43.1 45.0,42.6 45.6,42.6 L49.1,42.6 C49.7,42.6 50.2,43.1 50.2,43.7 C50.2,45.0 50.4,46.3 50.8,47.5 C50.9,47.9 50.8,48.3 50.5,48.6 L48.3,50.8 Z" />
+    <!-- Curled tail -->
+    <path
+        android:pathData="M40.92,58.72 C32.60,61.84 25.32,55.60 23.76,47.28"
+        android:strokeColor="#C4652A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.72" />
+    <path
+        android:fillColor="#C4652A"
+        android:pathData="M20.64,46.76 a3.12,3.12 0 1,0 6.24,0 a3.12,3.12 0 1,0 -6.24,0 z" />
 
-        <!-- Bell clapper -->
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M49.2,70.2 C49.2,73.1 51.3,75.4 54,75.4 C56.7,75.4 58.8,73.1 58.8,70.2 Z" />
+    <!-- Feet -->
+    <path
+        android:fillColor="#C4652A"
+        android:pathData="M39.88,68.08 a5.72,3.12 0 1,0 11.44,0 a5.72,3.12 0 1,0 -11.44,0 z" />
+    <path
+        android:fillColor="#C4652A"
+        android:pathData="M62.76,63.92 a4.68,3.12 0 1,0 9.36,0 a4.68,3.12 0 1,0 -9.36,0 z" />
 
-        <!-- Left ringing arcs -->
-        <path
-            android:pathData="M33.2,40.8 A23.5,23.5 0 0 0 29.9,50.6"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round"
-            android:strokeWidth="2.9" />
-        <path
-            android:pathData="M29.1,36.8 A29.5,29.5 0 0 0 24.4,50.4"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round"
-            android:strokeWidth="2.7" />
+    <!-- Body and cream belly -->
+    <path
+        android:fillColor="#F09A3E"
+        android:pathData="M34.68,55.60 a20.28,13.52 0 1,0 40.56,0 a20.28,13.52 0 1,0 -40.56,0 z" />
+    <path
+        android:fillColor="#F7CC7A"
+        android:pathData="M39.88,60.80 a15.08,7.28 0 1,0 30.16,0 a15.08,7.28 0 1,0 -30.16,0 z" />
 
-        <!-- Right ringing arcs -->
-        <path
-            android:pathData="M74.8,40.8 A23.5,23.5 0 0 1 78.1,50.6"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round"
-            android:strokeWidth="2.9" />
-        <path
-            android:pathData="M78.9,36.8 A29.5,29.5 0 0 1 83.6,50.4"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round"
-            android:strokeWidth="2.7" />
-    </group>
+    <!-- Overlapping scales on the back -->
+    <path
+        android:pathData="M41.33,45.50 A6.76,5.20 0 0 1 52.86,43.94"
+        android:strokeColor="#B85E22"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+    <path
+        android:pathData="M50.69,43.42 A6.76,5.20 0 0 1 62.22,41.86"
+        android:strokeColor="#B85E22"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+    <path
+        android:pathData="M60.41,42.34 A5.72,4.68 0 0 1 69.04,41.09"
+        android:strokeColor="#B85E22"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+
+    <!-- Belly lines -->
+    <path
+        android:pathData="M45.08,59.76 L62.76,59.76"
+        android:strokeColor="#55A8551A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.1" />
+    <path
+        android:pathData="M47.16,63.40 L60.68,63.40"
+        android:strokeColor="#55A8551A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.1" />
+
+    <!-- Ear, head, snout and nose -->
+    <path
+        android:fillColor="#C4652A"
+        android:pathData="M67.70,40.00 a3.38,3.38 0 1,0 6.76,0 a3.38,3.38 0 1,0 -6.76,0 z" />
+    <path
+        android:fillColor="#F09A3E"
+        android:pathData="M65.36,48.32 a7.80,7.80 0 1,0 15.60,0 a7.80,7.80 0 1,0 -15.60,0 z" />
+    <path
+        android:pathData="M78.88,49.88 L85.12,51.44"
+        android:strokeColor="#F09A3E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.68" />
+    <path
+        android:fillColor="#2A1810"
+        android:pathData="M85.02,51.44 a1.14,1.14 0 1,0 2.28,0 a1.14,1.14 0 1,0 -2.28,0 z" />
+
+    <!-- Eye, shine and cheek -->
+    <path
+        android:fillColor="#2A1810"
+        android:pathData="M73.78,46.24 a1.46,1.46 0 1,0 2.92,0 a1.46,1.46 0 1,0 -2.92,0 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M75.29,45.72 a0.47,0.47 0 1,0 0.94,0 a0.47,0.47 0 1,0 -0.94,0 z" />
+    <path
+        android:fillColor="#55FF6A8A"
+        android:pathData="M69.83,50.40 a1.77,1.77 0 1,0 3.54,0 a1.77,1.77 0 1,0 -3.54,0 z" />
+
+    <!-- Happy sparkle -->
+    <path
+        android:pathData="M82.52,36.88 L82.52,42.08"
+        android:strokeColor="#FFE08A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.3" />
+    <path
+        android:pathData="M79.92,39.48 L85.12,39.48"
+        android:strokeColor="#FFE08A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.3" />
+
+    <!-- Fireflies -->
+    <path
+        android:fillColor="#D9FFE08A"
+        android:pathData="M28.35,33.00 a1.15,1.15 0 1,0 2.30,0 a1.15,1.15 0 1,0 -2.30,0 z" />
+    <path
+        android:fillColor="#99FFE08A"
+        android:pathData="M68.10,29.00 a0.90,0.90 0 1,0 1.80,0 a0.90,0.90 0 1,0 -1.80,0 z" />
+    <path
+        android:fillColor="#B3FFE08A"
+        android:pathData="M36.60,77.50 a0.90,0.90 0 1,0 1.80,0 a0.90,0.90 0 1,0 -1.80,0 z" />
+    <path
+        android:fillColor="#CCFFE08A"
+        android:pathData="M79.35,71.50 a1.15,1.15 0 1,0 2.30,0 a1.15,1.15 0 1,0 -2.30,0 z" />
+    <path
+        android:fillColor="#80FFE08A"
+        android:pathData="M25.30,64.00 a0.70,0.70 0 1,0 1.40,0 a0.70,0.70 0 1,0 -1.40,0 z" />
 </vector>
