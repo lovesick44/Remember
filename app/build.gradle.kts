@@ -11,8 +11,8 @@ android {
         applicationId = "com.avatar1dev.remember"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "0.1.0"
+        versionCode = 12
+        versionName = "0.2.0"
     }
 
     signingConfigs {

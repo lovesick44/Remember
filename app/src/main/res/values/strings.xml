@@ -110,4 +110,106 @@
     <string name="channel_calls_name">Reminder calls</string>
     <string name="channel_calls_description">Incoming reminder calls</string>
     <string name="default_reminder_title">Reminder</string>
+
+    <!-- ===== Old Road ===== -->
+    <string name="tab_road">Road</string>
+    <string name="trail_title">The Old Road</string>
+    <string name="cd_trail_map">Map of the Old Road</string>
+    <string name="cd_prev_chapter">Previous chapter</string>
+    <string name="cd_next_chapter">Next chapter</string>
+    <string name="action_prev_chapter">‹</string>
+    <string name="action_next_chapter">›</string>
+    <string name="trail_chapter_fmt">Chapter %1$d · %2$s</string>
+    <string name="trail_map_title_fmt">Chapter %1$d · %2$s</string>
+    <string name="trail_subtitle_fmt">Day %1$d on the road · %2$s · %3$d days to the gate</string>
+    <string name="trail_subtitle_gate_fmt">Day %1$d on the road · %2$s · the gate is today</string>
+    <string name="trail_relics_none">No relics yet. Reach a gate every 15 days to earn one.</string>
+    <string name="trail_relics_fmt">Relics: %1$s</string>
+    <string name="trail_legend">Green = all done · Amber = missed · Grey = rest day · Dashed = ahead · ◆ = gate</string>
+    <string name="trail_stat_days">Days walked</string>
+    <string name="trail_stat_done">Tasks done</string>
+    <string name="trail_stat_best">Best run</string>
+    <string name="trail_day_title_fmt">Day %1$d · %2$s</string>
+    <string name="trail_pill_ahead">Ahead</string>
+    <string name="trail_pill_rest">Rest day</string>
+    <string name="trail_pill_all_done">All done</string>
+    <string name="trail_pill_progress">%1$d/%2$d done</string>
+    <string name="trail_status_done">Done</string>
+    <string name="trail_status_done_voice">Done by voice</string>
+    <string name="trail_status_missed">Missed</string>
+    <string name="trail_status_upcoming">Upcoming</string>
+    <string name="trail_status_late">Not done yet</string>
+    <string name="trail_no_tasks">A rest day. No reminders on this stone.</string>
+    <string name="trail_no_tasks_future">Nothing planned for this day yet.</string>
+    <string name="label_day_note">Note</string>
+    <string name="trail_no_note">No note for this day yet.</string>
+    <string name="action_add_note">Add note</string>
+    <string name="action_edit_note">Edit note</string>
+    <string name="action_save">Save</string>
+    <string name="action_seal">Seal note</string>
+    <string name="action_seal_note">Seal a note for later</string>
+    <string name="dialog_day_note_title">Note for this day</string>
+    <string name="dialog_seal_note_title">Seal a note for your future self</string>
+    <string name="hint_day_note">What happened on the road today?</string>
+    <string name="seal_note_explain">It stays sealed for 15 days and opens when you reach the next gate.</string>
+    <string name="trail_sealed_title">Notes for your future self</string>
+    <string name="trail_sealed_wait_one">A sealed note is waiting here. It opens tomorrow.</string>
+    <string name="trail_sealed_wait_many">A sealed note is waiting here. It opens in %1$d days.</string>
+    <string name="trail_sealed_own_open">Your note from this day: %1$s</string>
+    <string name="trail_sealed_item">Day %1$d: %2$s</string>
+    <string name="msg_seal_empty">Write a note first</string>
+    <string name="msg_note_sealed">Sealed. It opens in 15 days.</string>
+    <string name="carry_title">Missed yesterday</string>
+    <string name="action_bring_today">Bring to today</string>
+    <string name="msg_carried_over">Brought over to today at %1$s</string>
+
+    <!-- ===== Pip ===== -->
+    <string name="pip_future">Pip is curled up, waiting for this stretch of the road.</string>
+    <string name="pip_rest">A rest day. Pip naps in the warm sun.</string>
+    <string name="pip_all_done">Pip did a little dance on the stone. Everything is done!</string>
+    <string name="pip_waiting">Pip is tapping a claw. Still waiting for %1$d.</string>
+    <string name="pip_missed_one">Pip shrugs. One slipped by. Tomorrow is a new stone.</string>
+    <string name="pip_missed_many">Pip shrugs. %1$d slipped by. Tomorrow is a new stone.</string>
+
+    <!-- ===== Voice add ===== -->
+    <string name="cd_voice_add">Add a reminder by voice</string>
+    <string name="cd_voice_mic">Start or stop listening</string>
+    <string name="voice_sheet_title">Say a reminder</string>
+    <string name="voice_sheet_example">Try: “Remind me to call mom tomorrow at 7 pm”</string>
+    <string name="voice_hint_default">Say it like you would to a friend.</string>
+    <string name="voice_hint_retry">Tap the mic and try again.</string>
+    <string name="voice_hint_unavailable">This phone has no speech recognition service. Install one, or use + instead.</string>
+    <string name="voice_state_starting">Getting the mic ready…</string>
+    <string name="voice_state_listening">Listening…</string>
+    <string name="voice_state_hearing">Hearing you…</string>
+    <string name="voice_state_thinking">Writing it down…</string>
+    <string name="voice_state_paused">Paused</string>
+    <string name="voice_state_got_it">Got it!</string>
+    <string name="voice_state_no_match">I did not catch that.</string>
+    <string name="voice_state_error">The mic had a problem.</string>
+    <string name="voice_state_unavailable">Speech recognition is not available on this phone.</string>
+    <string name="voice_state_no_permission">Microphone permission is needed.</string>
+    <string name="msg_mic_needed">Microphone access is needed to add reminders by voice.</string>
+    <string name="msg_voice_no_time">No time heard, so I picked the next minute. Tap the time to change it.</string>
+    <string name="hint_note">Note (optional)</string>
+
+    <!-- ===== Settings: check-in + Pip ===== -->
+    <string name="section_checkin">Check-in &amp; Pip</string>
+    <string name="label_voice_checkin">Spoken Done / Not yet</string>
+    <string name="summary_voice_checkin">After a call reads your reminder, listen for “Done” or “Not yet”.</string>
+    <string name="label_pip">Pip the pangolin</string>
+    <string name="summary_pip">Show Pip on the call screen and on the Old Road.</string>
+
+    <!-- ===== Spoken check-in on the call screen ===== -->
+    <string name="call_status_listening">Listening for your answer…</string>
+    <string name="call_status_tap_buttons">Tap Done or Not yet below.</string>
+    <string name="checkin_listening">Say “Done” or “Not yet”</string>
+    <string name="checkin_didnt_hear">Did not hear that. Say “Done” or “Not yet”.</string>
+    <string name="checkin_heard_fmt">Heard “%1$s”. Say “Done” or “Not yet”.</string>
+    <string name="checkin_unavailable">Speech recognition is not available. Tap Done or Not yet.</string>
+    <string name="checkin_tap_buttons">Tap Done or Not yet below.</string>
+    <string name="checkin_no_permission">Microphone permission is off. Tap Done or Not yet.</string>
+    <string name="call_pip_speaking">Pip is reading your reminder…</string>
+    <string name="call_pip_listening">Pip is listening. Say “Done” or “Not yet”.</string>
+    <string name="call_pip_shrug">Pip is still learning to listen. Tap Done or Not yet.</string>
 </resources>

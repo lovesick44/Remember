@@ -13,9 +13,9 @@
         android:gravity="center"
         android:orientation="vertical"
         android:paddingStart="24dp"
-        android:paddingTop="40dp"
+        android:paddingTop="28dp"
         android:paddingEnd="24dp"
-        android:paddingBottom="36dp">
+        android:paddingBottom="24dp">
 
         <FrameLayout
             android:layout_width="184dp"
@@ -90,7 +90,7 @@
             android:id="@+id/incomingButtons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="44dp"
+            android:layout_marginTop="30dp"
             android:gravity="center"
             android:orientation="horizontal">
 
@@ -159,7 +159,7 @@
             android:id="@+id/afterAnswerButtons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="40dp"
+            android:layout_marginTop="26dp"
             android:gravity="center"
             android:orientation="horizontal"
             android:visibility="gone">
@@ -213,5 +213,30 @@
             android:text=""
             android:textColor="@color/call_text_muted"
             android:textSize="13.5sp" />
+
+        <LinearLayout
+            android:id="@+id/pipRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.avatar1dev.remember.PipView
+                android:id="@+id/callPip"
+                android:layout_width="62dp"
+                android:layout_height="44dp" />
+
+            <TextView
+                android:id="@+id/callPipLine"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:maxWidth="220dp"
+                android:text=""
+                android:textColor="@color/call_text_muted"
+                android:textSize="12.5sp" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

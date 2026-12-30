@@ -1,5 +1,6 @@
 package com.avatar1dev.remember
 
+import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
@@ -9,6 +10,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
@@ -19,13 +21,17 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -33,7 +39,8 @@ import androidx.core.view.WindowInsetsCompat
 import java.util.Locale
 
 // Incoming reminder call screen. Reminder.ALERT_CALL rings like a phone call and speaks after Answer.
-// Reminder.ALERT_ALARM plays the alarm ringtone and shows Dismiss / Snooze right away.
+// After speaking, it listens for "Done" or "Not yet" (when Voice check-in is on), and logs the
+// answer on today's stone in the Old Road. Reminder.ALERT_ALARM shows Dismiss / Snooze right away.
 class CallActivity : AppCompatActivity() {
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
@@ -48,6 +55,25 @@ class CallActivity : AppCompatActivity() {
     private var voiceFemale: Boolean = false
     private var alarmMode: Boolean = false
     private var fired: Reminder? = null
+
+    // Spoken check-in after the reminder was read out.
+    private var answered = false
+    private var checkinActive = false
+    private var checkinRetries = 0
+    private var micAsked = false
+    private var checkinHelper: VoiceHelper? = null
+
+    private val micPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (answered && !alarmMode && !isFinishing) {
+            if (granted) {
+                startCheckIn()
+            } else if (!checkinActive) {
+                setStatus(R.string.call_status_tap_buttons)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +93,22 @@ class CallActivity : AppCompatActivity() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+
+                    override fun onDone(utteranceId: String?) {
+                        runOnUiThread { onReminderSpoken() }
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        runOnUiThread { onReminderSpoken() }
+                    }
+
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        runOnUiThread { onReminderSpoken() }
+                    }
+                })
                 runOnUiThread {
                     // First call and no voice picked yet: use the first real voice on the phone.
                     if (voiceName.isEmpty()) {
@@ -92,11 +134,7 @@ class CallActivity : AppCompatActivity() {
             stopRinging()
             finish()
         }
-        findViewById<View>(R.id.doneButton).setOnClickListener {
-            cancelNotification()
-            stopRinging()
-            finish()
-        }
+        findViewById<View>(R.id.doneButton).setOnClickListener { completeDone(TrailStore.HOW_BUTTON) }
         findViewById<View>(R.id.snoozeButton).setOnClickListener { snooze() }
 
         if (alarmMode) {
@@ -175,7 +213,26 @@ class CallActivity : AppCompatActivity() {
             ?: intent.getStringExtra(EXTRA_ALERT)
             ?: Reminder.ALERT_CALL
         alarmMode = alert == Reminder.ALERT_ALARM
-        return ReminderFire.consume(this, reminderId)
+        if (!ReminderFire.consume(this, reminderId)) return false
+
+        // Put this occurrence on today's stone in the Old Road.
+        TrailStore.sync(this)
+        val ringing = found
+        if (ringing != null) {
+            val snoozed = ringing.snoozeAt > 0L
+            val at = if (snoozed && TrailStore.epochDay(ringing.at) != TrailStore.today()) {
+                System.currentTimeMillis()
+            } else {
+                ringing.at
+            }
+            TrailStore.logOccurrence(this, ringing, at)
+        } else {
+            TrailStore.logOccurrence(
+                this,
+                Reminder(reminderId, title, System.currentTimeMillis(), alertType = alert)
+            )
+        }
+        return true
     }
 
     private fun updateCallUi() {
@@ -205,9 +262,13 @@ class CallActivity : AppCompatActivity() {
         after.translationY = 0f
         after.visibility = View.VISIBLE
         findViewById<TextView>(R.id.statusText).text = ""
+        hidePip()
     }
 
     private fun resetToIncoming() {
+        answered = false
+        stopCheckIn()
+        hidePip()
         val incoming = findViewById<View>(R.id.incomingButtons)
         val after = findViewById<View>(R.id.afterAnswerButtons)
         incoming.animate().cancel()
@@ -222,6 +283,8 @@ class CallActivity : AppCompatActivity() {
     private fun answer(animate: Boolean = true) {
         cancelNotification()
         stopRinging()
+        answered = true
+        showPip(PipArt.MOOD_WAITING, getString(R.string.call_pip_speaking))
         val incoming = findViewById<View>(R.id.incomingButtons)
         val after = findViewById<View>(R.id.afterAnswerButtons)
         val statusText = findViewById<TextView>(R.id.statusText)
@@ -259,6 +322,7 @@ class CallActivity : AppCompatActivity() {
     private fun snooze() {
         cancelNotification()
         stopRinging()
+        TrailStore.markMissed(this, reminderId)
         val snoozeAt = System.currentTimeMillis() + SNOOZE_MILLIS
         val current = ReminderStore.find(this, reminderId)
         if (current != null) {
@@ -295,6 +359,128 @@ class CallActivity : AppCompatActivity() {
         val engine = tts ?: return
         Voices.apply(engine, voiceName, voiceFemale)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "remember_tts_" + System.currentTimeMillis())
+    }
+
+    // ---- Done / Not yet ----
+
+    private fun setStatus(res: Int) {
+        findViewById<TextView>(R.id.statusText).setText(res)
+    }
+
+    private fun completeDone(how: String) {
+        stopCheckIn()
+        TrailStore.markDone(this, reminderId, how, title, 0L)
+        cancelNotification()
+        stopRinging()
+        finish()
+    }
+
+    private fun showPip(mood: Int, line: String) {
+        if (!AppPrefs.pipEnabled(this)) return
+        val row = findViewById<View>(R.id.pipRow) ?: return
+        row.visibility = View.VISIBLE
+        findViewById<PipView>(R.id.callPip)?.mood = mood
+        findViewById<TextView>(R.id.callPipLine)?.text = line
+    }
+
+    private fun hidePip() {
+        findViewById<View>(R.id.pipRow)?.visibility = View.GONE
+    }
+
+    // Called when the text-to-speech engine finished reading the reminder.
+    private fun onReminderSpoken() {
+        if (!answered || alarmMode || isFinishing) return
+        if (!AppPrefs.voiceCheckin(this)) {
+            setStatus(R.string.call_status_tap_buttons)
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            setStatus(R.string.call_status_tap_buttons)
+            if (!micAsked) {
+                micAsked = true
+                micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            return
+        }
+        startCheckIn()
+    }
+
+    private fun startCheckIn() {
+        if (checkinActive || !answered || alarmMode || isFinishing) return
+        checkinActive = true
+        checkinRetries = 0
+        setStatus(R.string.checkin_listening)
+        showPip(PipArt.MOOD_WAITING, getString(R.string.call_pip_listening))
+        checkinHelper?.destroy()
+        checkinHelper = VoiceHelper(
+            this,
+            onPartial = { },
+            onFinal = { text -> onCheckInHeard(text) },
+            onUnavailable = { onCheckInFailed(R.string.checkin_unavailable) },
+            onError = { code -> onCheckInError(code) },
+            onState = { }
+        )
+        checkinHelper?.start()
+    }
+
+    private fun stopCheckIn() {
+        checkinActive = false
+        checkinHelper?.destroy()
+        checkinHelper = null
+    }
+
+    private fun onCheckInFailed(messageRes: Int) {
+        if (!checkinActive) return
+        stopCheckIn()
+        setStatus(messageRes)
+        if (AppPrefs.pipEnabled(this)) {
+            findViewById<PipView>(R.id.callPip)?.mood = PipArt.MOOD_SHRUG
+            findViewById<TextView>(R.id.callPipLine)?.text = getString(R.string.call_pip_shrug)
+        }
+    }
+
+    private fun onCheckInHeard(text: String) {
+        if (!checkinActive) return
+        val result = ReminderParser.matchCheckIn(text)
+        if (result == ReminderParser.CHECK_DONE) {
+            stopCheckIn()
+            completeDone(TrailStore.HOW_VOICE)
+            return
+        }
+        if (result == ReminderParser.CHECK_NOT_YET || result == ReminderParser.CHECK_SNOOZE) {
+            stopCheckIn()
+            snooze()
+            return
+        }
+        // Not sure what was said: show it and listen once more.
+        findViewById<TextView>(R.id.statusText).text = getString(R.string.checkin_heard_fmt, text)
+        if (checkinRetries < 2) {
+            checkinRetries++
+            checkinHelper?.start()
+        } else {
+            stopCheckIn()
+            setStatus(R.string.checkin_tap_buttons)
+        }
+    }
+
+    private fun onCheckInError(code: Int) {
+        if (!checkinActive) return
+        if ((code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) &&
+            checkinRetries < 2
+        ) {
+            checkinRetries++
+            setStatus(R.string.checkin_didnt_hear)
+            checkinHelper?.start()
+            return
+        }
+        stopCheckIn()
+        if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+            setStatus(R.string.checkin_no_permission)
+        } else {
+            setStatus(R.string.checkin_tap_buttons)
+        }
     }
 
     private fun startRinging() {
@@ -412,6 +598,9 @@ class CallActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        checkinActive = false
+        checkinHelper?.destroy()
+        checkinHelper = null
         stopRinging()
         tts?.stop()
         tts?.shutdown()

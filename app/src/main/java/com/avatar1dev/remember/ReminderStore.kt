@@ -27,7 +27,8 @@ object ReminderStore {
                         o.optBoolean("starred", false),
                         o.optString("category", "General").ifEmpty { "General" },
                         o.optString("alertType", Reminder.ALERT_CALL).ifEmpty { Reminder.ALERT_CALL },
-                        o.optLong("snoozeAt", 0L)
+                        o.optLong("snoozeAt", 0L),
+                        o.optString("note", "")
                     )
                 )
             }
@@ -50,6 +51,7 @@ object ReminderStore {
                     .put("category", r.category)
                     .put("alertType", r.alertType)
                     .put("snoozeAt", r.snoozeAt)
+                    .put("note", r.note)
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -71,10 +73,11 @@ object ReminderStore {
         title: String,
         at: Long,
         repeat: Int = Reminder.REPEAT_NONE,
-        alertType: String = Reminder.ALERT_CALL
+        alertType: String = Reminder.ALERT_CALL,
+        note: String = ""
     ): Reminder {
         val list = load(context)
-        val r = Reminder(newId(context), title, at, repeat, alertType = alertType)
+        val r = Reminder(newId(context), title, at, repeat, alertType = alertType, note = note)
         list.add(r)
         save(context, list)
         return r

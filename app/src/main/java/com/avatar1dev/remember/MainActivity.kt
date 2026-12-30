@@ -6,6 +6,7 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
@@ -14,15 +15,22 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.RelativeSizeSpan
+import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
+import android.widget.FrameLayout
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,12 +57,13 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// Night Call main screen: Today (countdown + later today), All (by day) and Settings.
+// Night Call main screen: Today (countdown + later today), All (by day), the Old Road and Settings.
 class MainActivity : AppCompatActivity() {
     private lateinit var rootContainer: View
     private lateinit var homeContainer: View
     private lateinit var allContainer: View
     private lateinit var settingsContainer: View
+    private lateinit var roadContainer: View
     private lateinit var listView: RecyclerView
     private lateinit var scheduleListView: RecyclerView
     private lateinit var adapter: ReminderAdapter
@@ -71,6 +80,38 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scheduleEmpty: View
     private lateinit var bottomNav: BottomNavigationView
     private lateinit var fabAdd: FloatingActionButton
+    private lateinit var fabMic: FloatingActionButton
+
+    // Old Road
+    private lateinit var trailMap: TrailMapView
+    private lateinit var trailSubtitle: TextView
+    private lateinit var statDays: TextView
+    private lateinit var statDone: TextView
+    private lateinit var statBest: TextView
+    private lateinit var trailRelics: TextView
+    private lateinit var trailChapter: TextView
+    private lateinit var trailPrev: View
+    private lateinit var trailNext: View
+    private lateinit var trailDayTitle: TextView
+    private lateinit var trailDayPill: TextView
+    private lateinit var trailPip: PipView
+    private lateinit var trailPipLine: TextView
+    private lateinit var trailTasks: LinearLayout
+    private lateinit var trailNoTasks: TextView
+    private lateinit var trailNoteText: TextView
+    private lateinit var trailNoteButton: View
+    private lateinit var trailSealedTitle: TextView
+    private lateinit var trailSealedText: TextView
+    private lateinit var trailSealButton: View
+    private lateinit var trailCarryBox: View
+    private lateinit var trailCarryList: LinearLayout
+
+    private var selectedTrailDay: Long = 0L
+    private var trailChapterIndex: Int = 1
+    private var voiceSheet: BottomSheetDialog? = null
+    private var voiceHelper: VoiceHelper? = null
+    private var voiceListening = false
+    private var voiceReceived = false
 
     private lateinit var dynamicColorSwitch: MaterialSwitch
     private lateinit var dynamicColorSummary: TextView
@@ -89,6 +130,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var themeAuto: MaterialButton
     private lateinit var themeLight: MaterialButton
     private lateinit var themeDark: MaterialButton
+    private lateinit var voiceCheckinSwitch: MaterialSwitch
+    private lateinit var voiceCheckinSummary: TextView
+    private lateinit var pipSwitch: MaterialSwitch
+    private lateinit var pipSummary: TextView
 
     private var currentTab = 0
     private var chosenAt: Long = 0L
@@ -106,6 +151,7 @@ class MainActivity : AppCompatActivity() {
 
     private val fmt = SimpleDateFormat("EEE, dd MMM, HH:mm", Locale.getDefault())
     private val clockFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val dayFullFmt = SimpleDateFormat("EEE, dd MMM", Locale.getDefault())
     private val dayShortFmt = SimpleDateFormat("EEE", Locale.getDefault())
 
     private val tickHandler = Handler(Looper.getMainLooper())
@@ -121,6 +167,7 @@ class MainActivity : AppCompatActivity() {
         val at: Long,
         val repeat: Int,
         val alertType: String,
+        val note: String,
         val editingId: Long?
     )
 
@@ -136,6 +183,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val micPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            openVoiceSheet()
+        } else {
+            Toast.makeText(this, R.string.msg_mic_needed, Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (AppPrefs.dynamicColor(this)) DynamicColors.applyToActivityIfAvailable(this)
@@ -146,6 +203,7 @@ class MainActivity : AppCompatActivity() {
         homeContainer = findViewById(R.id.homeContainer)
         allContainer = findViewById(R.id.allContainer)
         settingsContainer = findViewById(R.id.settingsContainer)
+        roadContainer = findViewById(R.id.roadContainer)
         listView = findViewById(R.id.listView)
         scheduleListView = findViewById(R.id.scheduleListView)
         emptyState = findViewById(R.id.emptyState)
@@ -160,6 +218,8 @@ class MainActivity : AppCompatActivity() {
         scheduleEmpty = findViewById(R.id.scheduleEmpty)
         bottomNav = findViewById(R.id.bottomNav)
         fabAdd = findViewById(R.id.fabAdd)
+        fabMic = findViewById(R.id.fabMic)
+        bindRoadViews()
 
         dynamicColorSwitch = findViewById(R.id.dynamicColorSwitch)
         dynamicColorSummary = findViewById(R.id.dynamicColorSummary)
@@ -178,6 +238,10 @@ class MainActivity : AppCompatActivity() {
         themeAuto = findViewById(R.id.themeAuto)
         themeLight = findViewById(R.id.themeLight)
         themeDark = findViewById(R.id.themeDark)
+        voiceCheckinSwitch = findViewById(R.id.voiceCheckinSwitch)
+        voiceCheckinSummary = findViewById(R.id.voiceCheckinSummary)
+        pipSwitch = findViewById(R.id.pipSwitch)
+        pipSummary = findViewById(R.id.pipSummary)
 
         applySystemBars()
         applyEdgeToEdgeInsets()
@@ -204,6 +268,16 @@ class MainActivity : AppCompatActivity() {
         scheduleListView.adapter = allAdapter
 
         fabAdd.setOnClickListener { showReminderSheet(null) }
+        fabMic.setOnClickListener { onMicFab() }
+
+        // VOICE CHECK-IN + PIP
+        voiceCheckinSwitch.isChecked = AppPrefs.voiceCheckin(this)
+        voiceCheckinSwitch.setOnCheckedChangeListener { _, on -> AppPrefs.setVoiceCheckin(this, on) }
+        pipSwitch.isChecked = AppPrefs.pipEnabled(this)
+        pipSwitch.setOnCheckedChangeListener { _, on ->
+            AppPrefs.setPipEnabled(this, on)
+            if (currentTab == 2) refreshRoad()
+        }
 
         // ALERTS
         popupSettingsButton.setOnClickListener { openFullScreenSettings() }
@@ -258,10 +332,12 @@ class MainActivity : AppCompatActivity() {
             when (item.itemId) {
                 R.id.nav_today -> showTab(0)
                 R.id.nav_all -> showTab(1)
-                R.id.nav_settings -> showTab(2)
+                R.id.nav_road -> showTab(2)
+                R.id.nav_settings -> showTab(3)
                 else -> false
             }
         }
+        selectedTrailDay = TrailStore.today()
         showTab(0)
 
         maybeRequestInitialNotificationPermission()
@@ -271,9 +347,16 @@ class MainActivity : AppCompatActivity() {
         currentTab = index
         homeContainer.visibility = if (index == 0) View.VISIBLE else View.GONE
         allContainer.visibility = if (index == 1) View.VISIBLE else View.GONE
-        settingsContainer.visibility = if (index == 2) View.VISIBLE else View.GONE
-        fabAdd.visibility = if (index == 2) View.GONE else View.VISIBLE
+        roadContainer.visibility = if (index == 2) View.VISIBLE else View.GONE
+        settingsContainer.visibility = if (index == 3) View.VISIBLE else View.GONE
+        val showAdd = index == 0 || index == 1
+        fabAdd.visibility = if (showAdd) View.VISIBLE else View.GONE
+        fabMic.visibility = if (showAdd) View.VISIBLE else View.GONE
         if (index == 2) {
+            TrailStore.sync(this)
+            refreshRoad()
+        }
+        if (index == 3) {
             refreshCallStatus()
             initTts()
         }
@@ -284,7 +367,11 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applySystemBars()
-        if (currentTab == 2) refreshCallStatus()
+        if (currentTab == 3) refreshCallStatus()
+        if (currentTab == 2) {
+            TrailStore.sync(this)
+            refreshRoad()
+        }
         refresh(animate = false)
         tickHandler.removeCallbacks(ticker)
         tickHandler.post(ticker)
@@ -297,22 +384,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         tickHandler.removeCallbacks(ticker)
+        stopVoice()
         tts?.stop()
         tts?.shutdown()
         tts = null
         super.onDestroy()
     }
 
-    private fun showReminderSheet(item: Reminder?) {
+    private fun showReminderSheet(item: Reminder?, prefill: ParsedReminder? = null) {
         editingId = item?.id
-        chosenAt = item?.at ?: nextMinute()
-        chosenRepeat = item?.repeat ?: Reminder.REPEAT_NONE
-        chosenAlert = item?.alertType ?: Reminder.ALERT_CALL
+        chosenAt = item?.at ?: prefill?.at ?: nextMinute()
+        chosenRepeat = item?.repeat ?: prefill?.repeat ?: Reminder.REPEAT_NONE
+        chosenAlert = item?.alertType ?: prefill?.alertType ?: Reminder.ALERT_CALL
 
         val dialog = BottomSheetDialog(this)
         dialog.setContentView(R.layout.bottom_sheet_reminder)
         val titleView = dialog.findViewById<TextView>(R.id.sheetTitle)!!
         val titleInput = dialog.findViewById<EditText>(R.id.sheetTitleInput)!!
+        val noteInput = dialog.findViewById<EditText>(R.id.sheetNoteInput)!!
         val timeLabel = dialog.findViewById<TextView>(R.id.sheetTimeLabel)!!
         val repeatLabel = dialog.findViewById<TextView>(R.id.sheetRepeatLabel)!!
         val timeRow = dialog.findViewById<View>(R.id.sheetTimeRow)!!
@@ -322,8 +411,9 @@ class MainActivity : AppCompatActivity() {
         val alertGroup = dialog.findViewById<MaterialButtonToggleGroup>(R.id.sheetAlertGroup)!!
 
         titleView.setText(if (item == null) R.string.form_new_reminder else R.string.form_edit_reminder)
-        titleInput.setText(item?.title.orEmpty())
+        titleInput.setText(item?.title ?: prefill?.title.orEmpty())
         titleInput.setSelection(titleInput.text.length)
+        noteInput.setText(item?.note.orEmpty())
         timeLabel.text = fmt.format(Date(chosenAt))
         repeatLabel.text = repeatText(chosenRepeat)
         saveButton.setText(if (item == null) R.string.action_add_reminder else R.string.action_save_changes)
@@ -365,12 +455,12 @@ class MainActivity : AppCompatActivity() {
 
         titleInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
-                saveFromSheet(titleInput, dialog)
+                saveFromSheet(titleInput, noteInput, dialog)
                 true
             } else false
         }
 
-        saveButton.setOnClickListener { saveFromSheet(titleInput, dialog) }
+        saveButton.setOnClickListener { saveFromSheet(titleInput, noteInput, dialog) }
         cancelButton.setOnClickListener { dialog.dismiss() }
 
         dialog.setOnDismissListener {
@@ -380,7 +470,7 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun saveFromSheet(titleInput: EditText, dialog: BottomSheetDialog) {
+    private fun saveFromSheet(titleInput: EditText, noteInput: EditText, dialog: BottomSheetDialog) {
         val title = titleInput.text.toString().trim()
         if (title.isEmpty()) {
             Toast.makeText(this, R.string.msg_type_reminder_first, Toast.LENGTH_SHORT).show()
@@ -389,7 +479,7 @@ class MainActivity : AppCompatActivity() {
         if (chosenAt <= System.currentTimeMillis()) {
             chosenAt = nextMinute()
         }
-        val draft = PendingSave(title, chosenAt, chosenRepeat, chosenAlert, editingId)
+        val draft = PendingSave(title, chosenAt, chosenRepeat, chosenAlert, noteInput.text.toString().trim(), editingId)
 
         if (needsNotificationPermission()) {
             val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -437,7 +527,8 @@ class MainActivity : AppCompatActivity() {
                     at = draft.at,
                     repeat = draft.repeat,
                     alertType = draft.alertType,
-                    snoozeAt = 0L
+                    snoozeAt = 0L,
+                    note = draft.note
                 )
                 ReminderStore.update(this, updated)
                 AlarmScheduler.schedule(this, updated)
@@ -446,7 +537,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } else {
-            val r = ReminderStore.add(this, draft.title, draft.at, draft.repeat, draft.alertType)
+            val r = ReminderStore.add(this, draft.title, draft.at, draft.repeat, draft.alertType, draft.note)
             AlarmScheduler.schedule(this, r)
             if (!notifyDenied) {
                 Toast.makeText(this, R.string.msg_reminder_set, Toast.LENGTH_SHORT).show()
@@ -539,13 +630,9 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.count_reminders, all.size)
         }
 
-        // Re-sync the bottom bar if the tab was changed from code.
-        val navId = when (currentTab) {
-            0 -> R.id.nav_today
-            1 -> R.id.nav_all
-            else -> R.id.nav_settings
-        }
-        if (bottomNav.selectedItemId != navId) bottomNav.selectedItemId = navId
+        // Note: never set bottomNav.selectedItemId here. This runs from the nav item listener,
+        // and setSelectedItemId performs the item action again before the new id is stored,
+        // which recursed until the All and Settings tabs crashed with a StackOverflowError.
     }
 
     private fun updateCountdown() {
@@ -717,6 +804,520 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
         }
+    }
+
+    // ---- Voice add ----
+
+    private fun onMicFab() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            openVoiceSheet()
+        } else {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun openVoiceSheet() {
+        voiceSheet?.let { old ->
+            voiceSheet = null
+            old.dismiss()
+        }
+        stopVoice()
+        voiceReceived = false
+        val dialog = BottomSheetDialog(this)
+        dialog.setContentView(R.layout.bottom_sheet_voice)
+        val micButton = dialog.findViewById<ImageButton>(R.id.voiceMicButton)!!
+        val state = dialog.findViewById<TextView>(R.id.voiceState)!!
+        val transcript = dialog.findViewById<TextView>(R.id.voiceTranscript)!!
+        val hint = dialog.findViewById<TextView>(R.id.voiceHint)!!
+        val cancel = dialog.findViewById<View>(R.id.voiceCancelButton)!!
+
+        voiceHelper = VoiceHelper(
+            this,
+            onPartial = { text ->
+                if (voiceSheet === dialog) {
+                    transcript.text = text
+                    state.setText(R.string.voice_state_hearing)
+                }
+            },
+            onFinal = { text ->
+                if (voiceSheet === dialog) {
+                    voiceReceived = true
+                    voiceListening = false
+                    transcript.text = text
+                    state.setText(R.string.voice_state_got_it)
+                    dialog.dismiss()
+                    openSheetFromVoice(text)
+                }
+            },
+            onUnavailable = {
+                if (voiceSheet === dialog) {
+                    voiceListening = false
+                    state.setText(R.string.voice_state_unavailable)
+                    hint.setText(R.string.voice_hint_unavailable)
+                }
+            },
+            onError = { code ->
+                if (voiceSheet === dialog) {
+                    voiceListening = false
+                    when (code) {
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                            state.setText(R.string.voice_state_no_match)
+                            hint.setText(R.string.voice_hint_retry)
+                        }
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                            state.setText(R.string.voice_state_no_permission)
+                        }
+                        else -> {
+                            state.setText(R.string.voice_state_error)
+                            hint.setText(R.string.voice_hint_retry)
+                        }
+                    }
+                }
+            },
+            onState = { s ->
+                if (voiceSheet === dialog) {
+                    when (s) {
+                        VoiceHelper.State.LISTENING -> {
+                            voiceListening = true
+                            state.setText(R.string.voice_state_listening)
+                        }
+                        VoiceHelper.State.PROCESSING -> {
+                            voiceListening = true
+                            state.setText(R.string.voice_state_thinking)
+                        }
+                        VoiceHelper.State.IDLE -> voiceListening = false
+                    }
+                }
+            }
+        )
+
+        micButton.setOnClickListener {
+            if (voiceListening) {
+                voiceHelper?.stop()
+                state.setText(R.string.voice_state_paused)
+                hint.setText(R.string.voice_hint_retry)
+            } else if (!voiceReceived) {
+                transcript.text = ""
+                state.setText(R.string.voice_state_starting)
+                hint.setText(R.string.voice_hint_default)
+                voiceHelper?.start()
+            }
+        }
+        cancel.setOnClickListener { dialog.dismiss() }
+        dialog.setOnShowListener {
+            state.setText(R.string.voice_state_starting)
+            voiceHelper?.start()
+        }
+        dialog.setOnDismissListener {
+            if (voiceSheet === dialog) voiceSheet = null
+            stopVoice()
+        }
+        voiceSheet = dialog
+        dialog.show()
+    }
+
+    private fun stopVoice() {
+        voiceHelper?.destroy()
+        voiceHelper = null
+        voiceListening = false
+    }
+
+    private fun openSheetFromVoice(text: String) {
+        val parsed = ReminderParser.parse(text)
+        showReminderSheet(null, parsed)
+        if (!parsed.hasTime) {
+            Toast.makeText(this, R.string.msg_voice_no_time, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // ---- The Old Road ----
+
+    private fun isNight(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    private fun tintPill(view: TextView, bg: Int, fg: Int) {
+        view.backgroundTintList = ColorStateList.valueOf(bg)
+        view.setTextColor(fg)
+    }
+
+    private fun bindRoadViews() {
+        trailMap = findViewById(R.id.trailMap)
+        trailSubtitle = findViewById(R.id.trailSubtitle)
+        statDays = findViewById(R.id.statDays)
+        statDone = findViewById(R.id.statDone)
+        statBest = findViewById(R.id.statBest)
+        trailRelics = findViewById(R.id.trailRelics)
+        trailChapter = findViewById(R.id.trailChapter)
+        trailPrev = findViewById(R.id.trailPrev)
+        trailNext = findViewById(R.id.trailNext)
+        trailDayTitle = findViewById(R.id.trailDayTitle)
+        trailDayPill = findViewById(R.id.trailDayPill)
+        trailPip = findViewById(R.id.trailPip)
+        trailPipLine = findViewById(R.id.trailPipLine)
+        trailTasks = findViewById(R.id.trailTasks)
+        trailNoTasks = findViewById(R.id.trailNoTasks)
+        trailNoteText = findViewById(R.id.trailNoteText)
+        trailNoteButton = findViewById(R.id.trailNoteButton)
+        trailSealedTitle = findViewById(R.id.trailSealedTitle)
+        trailSealedText = findViewById(R.id.trailSealedText)
+        trailSealButton = findViewById(R.id.trailSealButton)
+        trailCarryBox = findViewById(R.id.trailCarryBox)
+        trailCarryList = findViewById(R.id.trailCarryList)
+
+        trailMap.onStoneTap = { day -> selectTrailDay(day) }
+        trailPrev.setOnClickListener {
+            if (trailChapterIndex > 1) {
+                trailChapterIndex--
+                refreshRoad(keepChapter = true)
+            }
+        }
+        trailNext.setOnClickListener {
+            val current = TrailStore.chapterIndex(TrailStore.dayNumber(this))
+            if (trailChapterIndex < current) {
+                trailChapterIndex++
+                refreshRoad(keepChapter = true)
+            }
+        }
+        trailNoteButton.setOnClickListener { editDayNote() }
+        trailSealButton.setOnClickListener { sealNoteDialog() }
+    }
+
+    private fun selectTrailDay(day: Long) {
+        selectedTrailDay = day
+        trailChapterIndex = 1
+        refreshRoad(keepChapter = false)
+    }
+
+    private fun refreshRoad(keepChapter: Boolean = false) {
+        val today = TrailStore.today()
+        val start = TrailStore.startDay(this)
+        val todayNo = TrailStore.dayNumber(this, today)
+        val currentChapter = TrailStore.chapterIndex(todayNo)
+        if (selectedTrailDay <= 0L) selectedTrailDay = today
+        val lastDay = start + currentChapter.toLong() * TrailStore.CHAPTER_DAYS - 1L
+        selectedTrailDay = selectedTrailDay.coerceIn(start, lastDay)
+        if (!keepChapter || trailChapterIndex <= 0) {
+            trailChapterIndex = TrailStore.chapterIndex(TrailStore.dayNumber(this, selectedTrailDay))
+        }
+        trailChapterIndex = trailChapterIndex.coerceIn(1, currentChapter)
+
+        val chapter = TrailStore.chapterFor(trailChapterIndex)
+        trailChapter.text = getString(R.string.trail_chapter_fmt, trailChapterIndex, chapter.name)
+        trailPrev.alpha = if (trailChapterIndex > 1) 1f else 0.3f
+        trailNext.alpha = if (trailChapterIndex < currentChapter) 1f else 0.3f
+
+        val stats = TrailStore.stats(this)
+        statDays.text = todayNo.toString()
+        statDone.text = stats.totalDone.toString()
+        statBest.text = stats.longestRun.toString()
+        val daysToGate = TrailStore.CHAPTER_DAYS - TrailStore.dayInChapter(todayNo)
+        trailSubtitle.text = if (daysToGate == 0) {
+            getString(R.string.trail_subtitle_gate_fmt, todayNo, chapter.name)
+        } else {
+            getString(R.string.trail_subtitle_fmt, todayNo, chapter.name, daysToGate)
+        }
+
+        val relics = TrailStore.relics(this)
+        trailRelics.text = if (relics.isEmpty()) {
+            getString(R.string.trail_relics_none)
+        } else {
+            getString(R.string.trail_relics_fmt, relics.joinToString(" · "))
+        }
+
+        // Stones of the chapter that is on screen.
+        val logs = TrailStore.loadLog(this).associateBy { it.day }
+        val chapterStart = start + (trailChapterIndex - 1).toLong() * TrailStore.CHAPTER_DAYS
+        val stones = ArrayList<TrailStone>()
+        for (i in 0 until TrailStore.CHAPTER_DAYS) {
+            val day = chapterStart + i
+            val entries = logs[day]?.entries.orEmpty()
+            val total = entries.size
+            val done = entries.count { it.status == TrailStore.DONE }
+            val state = when {
+                day > today -> TrailMapView.STATE_FUTURE
+                day == today -> TrailMapView.STATE_TODAY
+                total == 0 -> TrailMapView.STATE_REST
+                done == total -> TrailMapView.STATE_DONE
+                else -> TrailMapView.STATE_PARTIAL
+            }
+            stones.add(TrailStone(day, (day - start + 1).toInt(), state, done, total, i == TrailStore.CHAPTER_DAYS - 1))
+        }
+        trailMap.chapterTitle = getString(R.string.trail_map_title_fmt, trailChapterIndex, chapter.name)
+        trailMap.todayDay = today
+        trailMap.selectedDay = selectedTrailDay
+        trailMap.setStones(stones)
+
+        showTrailDay(selectedTrailDay, today, start, logs)
+        bindCarryOver(today, logs)
+    }
+
+    private fun showTrailDay(day: Long, today: Long, start: Long, logs: Map<Long, DayLog>) {
+        val dayNo = (day - start + 1).toInt()
+        trailDayTitle.text = getString(
+            R.string.trail_day_title_fmt, dayNo, dayFullFmt.format(Date(TrailStore.startOfDay(day)))
+        )
+        val log = logs[day]
+        val entries = log?.entries?.sortedBy { it.at }.orEmpty()
+        val total = entries.size
+        val done = entries.count { it.status == TrailStore.DONE }
+        val missed = entries.count { it.status == TrailStore.MISSED }
+        val pending = entries.count { it.status == TrailStore.PENDING }
+        val future = day > today
+        val night = isNight()
+        val green = if (night) 0xFF3DDC84.toInt() else 0xFF128A48.toInt()
+        val amber = if (night) 0xFFFFB547.toInt() else 0xFFB36A00.toInt()
+        val grey = ContextCompat.getColor(this, R.color.text_muted)
+
+        // Pill
+        when {
+            future -> {
+                trailDayPill.setText(R.string.trail_pill_ahead)
+                tintPill(trailDayPill, 0x338B90A0, grey)
+            }
+            total == 0 -> {
+                trailDayPill.setText(R.string.trail_pill_rest)
+                tintPill(trailDayPill, 0x338B90A0, grey)
+            }
+            missed == 0 && done == total -> {
+                trailDayPill.setText(R.string.trail_pill_all_done)
+                tintPill(trailDayPill, 0x333DDC84, green)
+            }
+            else -> {
+                trailDayPill.text = getString(R.string.trail_pill_progress, done, total)
+                tintPill(trailDayPill, 0x33FFB547, amber)
+            }
+        }
+
+        // Tasks of the day.
+        trailTasks.removeAllViews()
+        val now = System.currentTimeMillis()
+        val inflater = LayoutInflater.from(this)
+        for (e in entries) {
+            val row = inflater.inflate(R.layout.item_trail_task, trailTasks, false)
+            val mark = row.findViewById<TextView>(R.id.taskMark)
+            val titleView = row.findViewById<TextView>(R.id.taskTitle)
+            val meta = row.findViewById<TextView>(R.id.taskMeta)
+            val time = row.findViewById<TextView>(R.id.taskTime)
+            titleView.text = e.title
+            time.text = clockFmt.format(Date(e.at))
+            val status: String
+            when {
+                e.status == TrailStore.DONE -> {
+                    mark.text = "✓"
+                    mark.setTextColor(green)
+                    status = if (e.how == TrailStore.HOW_VOICE) {
+                        getString(R.string.trail_status_done_voice)
+                    } else {
+                        getString(R.string.trail_status_done)
+                    }
+                }
+                e.status == TrailStore.MISSED -> {
+                    mark.text = "✕"
+                    mark.setTextColor(amber)
+                    status = getString(R.string.trail_status_missed)
+                }
+                e.at > now -> {
+                    mark.text = "○"
+                    mark.setTextColor(grey)
+                    status = getString(R.string.trail_status_upcoming)
+                }
+                else -> {
+                    mark.text = "!"
+                    mark.setTextColor(amber)
+                    status = getString(R.string.trail_status_late)
+                }
+            }
+            meta.text = if (e.note.isNotBlank()) status + " · " + e.note else status
+            trailTasks.addView(row)
+        }
+        trailNoTasks.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+        if (entries.isEmpty()) {
+            trailNoTasks.setText(if (future) R.string.trail_no_tasks_future else R.string.trail_no_tasks)
+        }
+
+        // Pip
+        val mood: Int
+        val pipLine: String
+        when {
+            future -> {
+                mood = PipArt.MOOD_SLEEP
+                pipLine = getString(R.string.pip_future)
+            }
+            total == 0 -> {
+                mood = PipArt.MOOD_SLEEP
+                pipLine = getString(R.string.pip_rest)
+            }
+            done == total -> {
+                mood = PipArt.MOOD_HAPPY
+                pipLine = getString(R.string.pip_all_done)
+            }
+            pending > 0 -> {
+                mood = PipArt.MOOD_WAITING
+                pipLine = getString(R.string.pip_waiting, total - done)
+            }
+            missed == 1 -> {
+                mood = PipArt.MOOD_SHRUG
+                pipLine = getString(R.string.pip_missed_one)
+            }
+            else -> {
+                mood = PipArt.MOOD_SHRUG
+                pipLine = getString(R.string.pip_missed_many, missed)
+            }
+        }
+        val showPip = AppPrefs.pipEnabled(this)
+        trailPip.visibility = if (showPip) View.VISIBLE else View.GONE
+        trailPipLine.visibility = if (showPip) View.VISIBLE else View.GONE
+        trailPip.mood = mood
+        trailPipLine.text = pipLine
+
+        // Day note.
+        val note = log?.dayNote.orEmpty()
+        trailNoteText.text = if (note.isBlank()) getString(R.string.trail_no_note) else note
+        trailNoteButton.visibility = if (future) View.GONE else View.VISIBLE
+        trailNoteButton.setText(if (note.isBlank()) R.string.action_add_note else R.string.action_edit_note)
+
+        // Sealed notes: this day's own note and notes from earlier days that are open now.
+        val parts = ArrayList<String>()
+        val own = log?.sealedNote.orEmpty()
+        val ownOpenDay = log?.sealedOpenDay ?: 0L
+        val sealing = !future && own.isNotBlank() && ownOpenDay > 0L
+        if (sealing) {
+            if (ownOpenDay > today) {
+                val left = (ownOpenDay - today).coerceAtLeast(1L).toInt()
+                parts.add(
+                    if (left == 1) getString(R.string.trail_sealed_wait_one)
+                    else getString(R.string.trail_sealed_wait_many, left)
+                )
+            } else {
+                parts.add(getString(R.string.trail_sealed_own_open, own))
+            }
+        }
+        val opened = ArrayList<String>()
+        for (l in logs.values.sortedBy { it.day }) {
+            if (l.day == day) continue
+            if (l.sealedNote.isNotBlank() && l.sealedOpenDay in 1..today && l.day < today) {
+                opened.add(getString(R.string.trail_sealed_item, (l.day - start + 1).toInt(), l.sealedNote))
+            }
+        }
+        parts.addAll(opened)
+        trailSealedTitle.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+        trailSealedText.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+        trailSealedText.text = parts.joinToString("\n\n")
+        trailSealButton.visibility = if (!future && !sealing) View.VISIBLE else View.GONE
+    }
+
+    private fun bindCarryOver(today: Long, logs: Map<Long, DayLog>) {
+        trailCarryList.removeAllViews()
+        val yesterday = logs[today - 1]
+        val carried = TrailStore.carriedKeys(this)
+        val list = yesterday?.entries?.filter {
+            it.status == TrailStore.MISSED &&
+                !carried.contains(it.reminderId.toString() + ":" + yesterday.day + ":" + today)
+        }.orEmpty()
+        trailCarryBox.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+        val inflater = LayoutInflater.from(this)
+        for (e in list) {
+            val row = inflater.inflate(R.layout.item_carry, trailCarryList, false)
+            row.findViewById<TextView>(R.id.carryTitle).text = e.title
+            row.findViewById<MaterialButton>(R.id.carryButton).setOnClickListener { bringOver(e, today) }
+            trailCarryList.addView(row)
+        }
+    }
+
+    // Puts a task missed yesterday back on today's list at its old time (or in an hour if that passed).
+    private fun bringOver(e: LogEntry, today: Long) {
+        val cal = Calendar.getInstance()
+        val old = Calendar.getInstance().apply { timeInMillis = e.at }
+        cal.set(Calendar.HOUR_OF_DAY, old.get(Calendar.HOUR_OF_DAY))
+        cal.set(Calendar.MINUTE, old.get(Calendar.MINUTE))
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        if (cal.timeInMillis <= System.currentTimeMillis() + 60_000L) {
+            cal.timeInMillis = System.currentTimeMillis() + 3_600_000L
+            cal.set(Calendar.SECOND, 0)
+            cal.set(Calendar.MILLISECOND, 0)
+        }
+        val r = ReminderStore.add(this, e.title, cal.timeInMillis, Reminder.REPEAT_NONE, Reminder.ALERT_CALL, e.note)
+        AlarmScheduler.schedule(this, r)
+        TrailStore.markCarried(this, e.reminderId.toString() + ":" + TrailStore.epochDay(e.at) + ":" + today)
+        TrailStore.sync(this)
+        Toast.makeText(this, getString(R.string.msg_carried_over, clockFmt.format(Date(r.at))), Toast.LENGTH_SHORT).show()
+        refreshRoad(keepChapter = true)
+        refresh(animate = true)
+    }
+
+    private fun editDayNote() {
+        val day = selectedTrailDay
+        if (day > TrailStore.today() || day <= 0L) return
+        val existing = TrailStore.logFor(this, day)?.dayNote.orEmpty()
+        val input = EditText(this)
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        input.minLines = 3
+        input.maxLines = 6
+        input.gravity = Gravity.TOP or Gravity.START
+        input.setText(existing)
+        input.setSelection(input.text.length)
+        input.setHint(R.string.hint_day_note)
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val wrap = FrameLayout(this)
+        wrap.setPadding(pad, pad / 2, pad, 0)
+        wrap.addView(
+            input,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dialog_day_note_title)
+            .setView(wrap)
+            .setPositiveButton(R.string.action_save) { _, _ ->
+                TrailStore.setDayNote(this, day, input.text.toString())
+                refreshRoad(keepChapter = true)
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    // A note for your future self. It stays sealed for the next 15 days (one chapter).
+    private fun sealNoteDialog() {
+        val day = selectedTrailDay
+        if (day > TrailStore.today() || day <= 0L) return
+        val input = EditText(this)
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        input.minLines = 3
+        input.maxLines = 6
+        input.gravity = Gravity.TOP or Gravity.START
+        input.setHint(R.string.hint_day_note)
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val column = LinearLayout(this)
+        column.orientation = LinearLayout.VERTICAL
+        column.setPadding(pad, pad / 2, pad, 0)
+        val explain = TextView(this)
+        explain.setText(R.string.seal_note_explain)
+        explain.setTextSize(13f)
+        explain.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+        column.addView(explain)
+        column.addView(
+            input,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dialog_seal_note_title)
+            .setView(column)
+            .setPositiveButton(R.string.action_seal) { _, _ ->
+                val text = input.text.toString().trim()
+                if (text.isEmpty()) {
+                    Toast.makeText(this, R.string.msg_seal_empty, Toast.LENGTH_SHORT).show()
+                } else {
+                    TrailStore.sealNote(this, day, text, day + TrailStore.CHAPTER_DAYS)
+                    Toast.makeText(this, R.string.msg_note_sealed, Toast.LENGTH_SHORT).show()
+                    refreshRoad(keepChapter = true)
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
     }
 
     // ---- System bars / insets ----

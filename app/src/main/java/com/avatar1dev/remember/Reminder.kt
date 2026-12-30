@@ -12,7 +12,9 @@ data class Reminder(
     val category: String = "General",
     val alertType: String = ALERT_CALL,
     // When > 0 the reminder rings again at this time (Snooze 10 min), then returns to its normal schedule.
-    val snoozeAt: Long = 0L
+    val snoozeAt: Long = 0L,
+    // Optional note shown in the reminder sheet and on the day's stone in the Road.
+    val note: String = ""
 ) {
     companion object {
         const val REPEAT_NONE = 0
