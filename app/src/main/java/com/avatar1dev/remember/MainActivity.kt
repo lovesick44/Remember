@@ -26,7 +26,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
-import android.widget.ArrayAdapter
 import android.widget.FrameLayout
 import android.widget.EditText
 import android.widget.ImageButton
@@ -51,7 +50,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -116,7 +114,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dynamicColorSwitch: MaterialSwitch
     private lateinit var dynamicColorSummary: TextView
     private lateinit var voiceStatus: TextView
-    private lateinit var voiceDropdown: MaterialAutoCompleteTextView
+    private lateinit var voiceList: LinearLayout
     private lateinit var testVoiceButton: MaterialButton
     private lateinit var ttsSettingsButton: MaterialButton
     private lateinit var popupCard: ViewGroup
@@ -224,7 +222,7 @@ class MainActivity : AppCompatActivity() {
         dynamicColorSwitch = findViewById(R.id.dynamicColorSwitch)
         dynamicColorSummary = findViewById(R.id.dynamicColorSummary)
         voiceStatus = findViewById(R.id.voiceStatus)
-        voiceDropdown = findViewById(R.id.voiceDropdown)
+        voiceList = findViewById(R.id.voiceList)
         testVoiceButton = findViewById(R.id.testVoiceButton)
         ttsSettingsButton = findViewById(R.id.ttsSettingsButton)
         popupCard = findViewById(R.id.popupCard)
@@ -284,10 +282,6 @@ class MainActivity : AppCompatActivity() {
         notifSettingsButton.setOnClickListener { openNotificationSettings() }
 
         // VOICE
-        voiceDropdown.setOnItemClickListener { _, _, position, _ ->
-            val voice = realVoices.getOrNull(position) ?: return@setOnItemClickListener
-            AppPrefs.setVoice(this, voice.name, voice.isFemale)
-        }
         testVoiceButton.setOnClickListener { testVoice() }
         ttsSettingsButton.setOnClickListener { openPhoneVoiceSettings() }
 
@@ -417,10 +411,20 @@ class MainActivity : AppCompatActivity() {
         timeLabel.text = fmt.format(Date(chosenAt))
         repeatLabel.text = repeatText(chosenRepeat)
         saveButton.setText(if (item == null) R.string.action_add_reminder else R.string.action_save_changes)
-        alertGroup.check(if (chosenAlert == Reminder.ALERT_ALARM) R.id.sheetAlertAlarm else R.id.sheetAlertCall)
+        alertGroup.check(
+            when (chosenAlert) {
+                Reminder.ALERT_ALARM -> R.id.sheetAlertAlarm
+                Reminder.ALERT_NOTIFY -> R.id.sheetAlertNotify
+                else -> R.id.sheetAlertCall
+            }
+        )
         alertGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (isChecked) {
-                chosenAlert = if (checkedId == R.id.sheetAlertAlarm) Reminder.ALERT_ALARM else Reminder.ALERT_CALL
+                chosenAlert = when (checkedId) {
+                    R.id.sheetAlertAlarm -> Reminder.ALERT_ALARM
+                    R.id.sheetAlertNotify -> Reminder.ALERT_NOTIFY
+                    else -> Reminder.ALERT_CALL
+                }
             }
         }
 
@@ -593,7 +597,11 @@ class MainActivity : AppCompatActivity() {
         // TODAY: countdown header + reminders later today (without the next one).
         if (next != null) {
             nextEyebrow.setText(
-                if (next.alertType == Reminder.ALERT_ALARM) R.string.label_next_alarm else R.string.label_next_call
+                when (next.alertType) {
+                    Reminder.ALERT_ALARM -> R.string.label_next_alarm
+                    Reminder.ALERT_NOTIFY -> R.string.label_next_notify
+                    else -> R.string.label_next_call
+                }
             )
             countdownText.visibility = View.VISIBLE
             nextTitle.text = next.title
@@ -658,7 +666,13 @@ class MainActivity : AppCompatActivity() {
             Reminder.REPEAT_WEEKLY -> getString(R.string.repeat_weekly)
             else -> getString(R.string.repeat_once)
         }
-        val alert = getString(if (r.alertType == Reminder.ALERT_ALARM) R.string.alert_alarm else R.string.alert_call)
+        val alert = getString(
+            when (r.alertType) {
+                Reminder.ALERT_ALARM -> R.string.alert_alarm
+                Reminder.ALERT_NOTIFY -> R.string.alert_notify
+                else -> R.string.alert_call
+            }
+        )
         return repeat + " · " + alert
     }
 
@@ -764,17 +778,58 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.voice_status_count, realVoices.size)
         }
 
-        var selected = AppPrefs.voiceName(this)
-        if (realVoices.none { it.name == selected }) {
+        if (realVoices.none { it.name == AppPrefs.voiceName(this) }) {
             val first = realVoices.first()
-            selected = first.name
             AppPrefs.setVoice(this, first.name, first.isFemale)
         }
 
-        val labels = realVoices.map { it.label }.toTypedArray()
-        voiceDropdown.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, labels))
-        val selIndex = realVoices.indexOfFirst { it.name == selected }.coerceAtLeast(0)
-        voiceDropdown.setText(labels.getOrElse(selIndex) { "" }, false)
+        // Vertical list: one row per real voice with its name, gender, online state and a play button.
+        voiceList.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+        for (voice in realVoices) {
+            val row = inflater.inflate(R.layout.item_voice, voiceList, false)
+            row.tag = voice
+            row.findViewById<TextView>(R.id.voiceName).text = voice.label
+            row.findViewById<TextView>(R.id.voiceMeta).text = voiceMeta(voice)
+            row.setOnClickListener { selectVoice(voice) }
+            row.findViewById<ImageButton>(R.id.voicePlay).setOnClickListener { previewVoice(voice) }
+            voiceList.addView(row)
+        }
+        updateVoiceSelection()
+    }
+
+    private fun voiceMeta(voice: RealVoice): String {
+        val gender = when (voice.gender) {
+            "Male" -> getString(R.string.voice_gender_male)
+            "Female" -> getString(R.string.voice_gender_female)
+            else -> getString(R.string.voice_gender_other)
+        }
+        val mode = if (voice.online) getString(R.string.voice_online) else getString(R.string.voice_offline)
+        return gender + " · " + mode
+    }
+
+    private fun selectVoice(voice: RealVoice) {
+        AppPrefs.setVoice(this, voice.name, voice.isFemale)
+        updateVoiceSelection()
+    }
+
+    // Plays a short sample with the tapped voice without changing the chosen caller voice.
+    private fun previewVoice(voice: RealVoice) {
+        val engine = tts ?: return
+        if (!ttsReady) return
+        Voices.apply(engine, voice.name, voice.isFemale)
+        engine.speak(getString(R.string.voice_test_sample), TextToSpeech.QUEUE_FLUSH, null, "voice_preview_" + System.currentTimeMillis())
+    }
+
+    private fun updateVoiceSelection() {
+        val selected = AppPrefs.voiceName(this)
+        for (i in 0 until voiceList.childCount) {
+            val row = voiceList.getChildAt(i)
+            val voice = row.tag as? RealVoice ?: continue
+            val isSelected = voice.name == selected
+            row.setBackgroundResource(if (isSelected) R.drawable.bg_voice_row_selected else R.drawable.bg_voice_row)
+            row.findViewById<View>(R.id.voiceCheck).visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
+        }
     }
 
     private fun testVoice() {

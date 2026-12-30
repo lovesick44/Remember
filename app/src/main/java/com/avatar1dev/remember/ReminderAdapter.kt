@@ -78,10 +78,10 @@ class ReminderAdapter(
 
         val repeat = repeatLabel(context, item.repeat)
         holder.metaText.text = if (showAlert) {
-            val alert = if (item.alertType == Reminder.ALERT_ALARM) {
-                context.getString(R.string.alert_alarm)
-            } else {
-                context.getString(R.string.alert_call)
+            val alert = when (item.alertType) {
+                Reminder.ALERT_ALARM -> context.getString(R.string.alert_alarm)
+                Reminder.ALERT_NOTIFY -> context.getString(R.string.alert_notify)
+                else -> context.getString(R.string.alert_call)
             }
             repeat + " · " + alert
         } else {

@@ -59,6 +59,7 @@ object ReminderParser {
     private val RE_NOON = Regex("\\b(?:at\\s+)?noon\\b")
     private val RE_MIDNIGHT = Regex("\\b(?:at\\s+)?midnight\\b")
     private val RE_ALARM = Regex("\\b(?:alarm|wake\\s+me(?:\\s+up)?|wake\\s+up)\\b")
+    private val RE_NOTIFY = Regex("\\b(?:notify|notification)\\b")
 
     private val FILLERS = listOf(
         Regex("^\\s*(?:please|hey|ok|okay|remember|remember\\s+to)\\s+"),
@@ -88,6 +89,9 @@ object ReminderParser {
         if (RE_ALARM.containsMatchIn(work)) {
             alert = Reminder.ALERT_ALARM
             cutAll(RE_ALARM)
+        } else if (RE_NOTIFY.containsMatchIn(work)) {
+            alert = Reminder.ALERT_NOTIFY
+            cutAll(RE_NOTIFY)
         }
 
         // ---- repeat + weekday ----

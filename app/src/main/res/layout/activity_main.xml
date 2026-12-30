@@ -693,26 +693,25 @@
                         android:orientation="vertical"
                         android:padding="14dp">
 
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                        <TextView
+                            style="@style/RememberRowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="@string/label_caller_voice"
-                            app:boxCornerRadiusBottomEnd="12dp"
-                            app:boxCornerRadiusBottomStart="12dp"
-                            app:boxCornerRadiusTopEnd="12dp"
-                            app:boxCornerRadiusTopStart="12dp"
-                            app:boxStrokeColor="?attr/colorPrimary"
-                            app:hintTextColor="?attr/colorPrimary">
+                            android:text="@string/label_caller_voice" />
 
-                            <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                                android:id="@+id/voiceDropdown"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:inputType="none"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="15sp" />
-                        </com.google.android.material.textfield.TextInputLayout>
+                        <TextView
+                            style="@style/RememberRowMeta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/voice_pick_hint" />
+
+                        <LinearLayout
+                            android:id="@+id/voiceList"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
 
                         <TextView
                             android:id="@+id/voiceStatus"

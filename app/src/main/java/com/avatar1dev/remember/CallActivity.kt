@@ -56,6 +56,8 @@ class CallActivity : AppCompatActivity() {
     private var alarmMode: Boolean = false
     private var fired: Reminder? = null
 
+    private var bound = false
+
     // Spoken check-in after the reminder was read out.
     private var answered = false
     private var checkinActive = false
@@ -85,6 +87,13 @@ class CallActivity : AppCompatActivity() {
         // or remove a one-time reminder. If it was already handled, close.
         if (!bindIntent(intent)) {
             cancelNotificationById(intent.getLongExtra(EXTRA_ID, 0L))
+            finish()
+            return
+        }
+        bound = true
+        if (intent.getBooleanExtra(EXTRA_DECLINE, false)) {
+            // Declined straight from the notification: no call screen, no ringtone.
+            cancelNotification()
             finish()
             return
         }
@@ -147,13 +156,47 @@ class CallActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // The call screen is on show, so the notification is removed: the same reminder
+        // must not appear as a banner on top of the call screen.
+        if (bound) cancelNotification()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The user left the call screen while it is still ringing: leave one notification in the bar
+        // so the call can be answered or declined from there. onStart removes it again.
+        if (bound && !isFinishing && !answered) postNotification()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val newId = intent.getLongExtra(EXTRA_ID, 0L)
+        // Notification taps and buttons for the call that is already on this screen.
+        if (bound && newId == reminderId) {
+            if (intent.getBooleanExtra(EXTRA_DECLINE, false)) {
+                cancelNotification()
+                stopRinging()
+                finish()
+            } else if (intent.getBooleanExtra(EXTRA_ANSWER, false) && !answered && !alarmMode) {
+                cancelNotification()
+                answer(animate = false)
+            } else {
+                cancelNotification()
+            }
+            return
+        }
         if (!bindIntent(intent)) return
         stopRinging()
         tts?.stop()
         resetToIncoming()
+        if (intent.getBooleanExtra(EXTRA_DECLINE, false)) {
+            cancelNotification()
+            finish()
+            return
+        }
         updateCallUi()
         if (alarmMode) {
             enterAlarmMode()
@@ -323,32 +366,48 @@ class CallActivity : AppCompatActivity() {
         cancelNotification()
         stopRinging()
         TrailStore.markMissed(this, reminderId)
-        val snoozeAt = System.currentTimeMillis() + SNOOZE_MILLIS
-        val current = ReminderStore.find(this, reminderId)
-        if (current != null) {
-            // Repeating reminder: consume() moved it to its next regular time.
-            // Keep that time and ring again at snoozeAt first.
-            val updated = current.copy(snoozeAt = snoozeAt)
-            ReminderStore.update(this, updated)
-            AlarmScheduler.schedule(this, updated)
-        } else {
-            // One-time reminder was removed when it fired. Put it back with the same id and snooze it.
-            val base = fired
-            val restored = Reminder(
-                id = reminderId,
-                title = title,
-                at = base?.at ?: System.currentTimeMillis(),
-                repeat = Reminder.REPEAT_NONE,
-                enabled = true,
-                starred = base?.starred ?: false,
-                category = base?.category ?: "General",
-                alertType = if (alarmMode) Reminder.ALERT_ALARM else Reminder.ALERT_CALL,
-                snoozeAt = snoozeAt
-            )
-            ReminderStore.put(this, restored)
-            AlarmScheduler.schedule(this, restored)
-        }
+        ReminderFire.snooze(this, reminderId, fired)
         finish()
+    }
+
+    // Puts one notification back in the bar for the call that is still ringing on this screen.
+    private fun postNotification() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        ensureChannel(this, nm)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val alert = if (alarmMode) Reminder.ALERT_ALARM else Reminder.ALERT_CALL
+        val pi = PendingIntent.getActivity(
+            this, notifyId(reminderId), callIntent(this, reminderId, title, alert), flags
+        )
+        val declinePi = PendingIntent.getActivity(
+            this, actionCode(reminderId, 2),
+            callIntent(this, reminderId, title, alert).apply { putExtra(EXTRA_DECLINE, true) }, flags
+        )
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_reminder_call)
+            .setLargeIcon(Avatars.bitmap(this, voiceFemale, Avatars.seedFor(title, reminderId)))
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(title)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (alarmMode) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_CALL)
+            .setOngoing(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(pi)
+        if (alarmMode) {
+            builder.addAction(0, getString(R.string.action_dismiss), declinePi)
+        } else {
+            builder.addAction(0, getString(R.string.action_decline), declinePi)
+            val answerPi = PendingIntent.getActivity(
+                this, actionCode(reminderId, 1),
+                callIntent(this, reminderId, title, alert).apply { putExtra(EXTRA_ANSWER, true) }, flags
+            )
+            builder.addAction(0, getString(R.string.action_answer), answerPi)
+        }
+        addFullScreen(builder, nm, pi)
+        try {
+            nm.notify(notifyId(reminderId), builder.build())
+        } catch (_: SecurityException) {
+        }
     }
 
     private fun speak(text: String) {
@@ -612,25 +671,16 @@ class CallActivity : AppCompatActivity() {
         const val EXTRA_ID = "id"
         const val EXTRA_TITLE = "title"
         const val EXTRA_ANSWER = "answer"
+        const val EXTRA_DECLINE = "decline"
         const val EXTRA_ALERT = "alert"
         private const val CHANNEL_ID = "reminder_calls_v2"
-        private const val SNOOZE_MILLIS = 10 * 60 * 1000L
 
         fun notifyId(id: Long): Int = (id % Int.MAX_VALUE).toInt()
 
-        private fun actionCode(id: Long, slot: Int): Int = (notifyId(id) % 100_000_000) * 10 + slot
+        fun actionCode(id: Long, slot: Int): Int = (notifyId(id) % 100_000_000) * 10 + slot
 
-        fun start(
-            context: Context,
-            id: Long,
-            title: String,
-            alertType: String = Reminder.ALERT_CALL
-        ) {
-            val isAlarm = alertType == Reminder.ALERT_ALARM
-            val female = AppPrefs.voiceFemale(context)
-            val seed = Avatars.seedFor(title, id)
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            val intent = Intent(context, CallActivity::class.java).apply {
+        private fun callIntent(context: Context, id: Long, title: String, alertType: String): Intent =
+            Intent(context, CallActivity::class.java).apply {
                 putExtra(EXTRA_ID, id)
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_ALERT, alertType)
@@ -640,28 +690,8 @@ class CallActivity : AppCompatActivity() {
                         Intent.FLAG_ACTIVITY_SINGLE_TOP
                 )
             }
-            val pi = PendingIntent.getActivity(context, notifyId(id), intent, flags)
 
-            val answerIntent = Intent(context, CallActivity::class.java).apply {
-                putExtra(EXTRA_ID, id)
-                putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_ALERT, alertType)
-                putExtra(EXTRA_ANSWER, true)
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
-            }
-            val answerPi = PendingIntent.getActivity(context, actionCode(id, 1), answerIntent, flags)
-
-            val declineIntent = Intent(context, CallActionReceiver::class.java).apply {
-                action = CallActionReceiver.ACTION_DECLINE
-                putExtra(EXTRA_ID, id)
-            }
-            val declinePi = PendingIntent.getBroadcast(context, actionCode(id, 2), declineIntent, flags)
-
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        private fun ensureChannel(context: Context, nm: NotificationManager) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val ch = NotificationChannel(
                     CHANNEL_ID,
@@ -675,6 +705,38 @@ class CallActivity : AppCompatActivity() {
                 ch.enableVibration(false)
                 nm.createNotificationChannel(ch)
             }
+        }
+
+        private fun addFullScreen(builder: NotificationCompat.Builder, nm: NotificationManager, pi: PendingIntent) {
+            // Guard full-screen intent on Android 14+ when user has not granted it.
+            val canFullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                nm.canUseFullScreenIntent()
+            if (canFullScreen) builder.setFullScreenIntent(pi, true)
+        }
+
+        fun start(
+            context: Context,
+            id: Long,
+            title: String,
+            alertType: String = Reminder.ALERT_CALL
+        ) {
+            val isAlarm = alertType == Reminder.ALERT_ALARM
+            val female = AppPrefs.voiceFemale(context)
+            val seed = Avatars.seedFor(title, id)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val intent = callIntent(context, id, title, alertType)
+            val pi = PendingIntent.getActivity(context, notifyId(id), intent, flags)
+            val answerPi = PendingIntent.getActivity(
+                context, actionCode(id, 1),
+                callIntent(context, id, title, alertType).apply { putExtra(EXTRA_ANSWER, true) }, flags
+            )
+            val declinePi = PendingIntent.getActivity(
+                context, actionCode(id, 2),
+                callIntent(context, id, title, alertType).apply { putExtra(EXTRA_DECLINE, true) }, flags
+            )
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            ensureChannel(context, nm)
 
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_reminder_call)
@@ -693,22 +755,15 @@ class CallActivity : AppCompatActivity() {
                 builder.addAction(0, context.getString(R.string.action_decline), declinePi)
                 builder.addAction(0, context.getString(R.string.action_answer), answerPi)
             }
-
-            // Guard full-screen intent on Android 14+ when user has not granted it.
-            val canFullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-                nm.canUseFullScreenIntent()
-            if (canFullScreen) {
-                builder.setFullScreenIntent(pi, true)
-            }
-
-            val notif = builder.build()
+            addFullScreen(builder, nm, pi)
 
             try {
-                nm.notify(notifyId(id), notif)
+                nm.notify(notifyId(id), builder.build())
             } catch (_: SecurityException) {
             }
 
             // Also try to open the call screen directly when the app is in use.
+            // CallActivity.onStart removes the notification again so the reminder does not show twice.
             try {
                 context.startActivity(intent)
             } catch (_: Exception) {

@@ -8,6 +8,7 @@
     <string name="tab_settings">Settings</string>
     <string name="label_next_call">Next call</string>
     <string name="label_next_alarm">Next alarm</string>
+    <string name="label_next_notify">Next notification</string>
     <string name="countdown_until">until %1$s</string>
     <string name="section_today">Later today</string>
     <string name="empty_schedule_title">Nothing scheduled</string>
@@ -31,6 +32,7 @@
     <string name="label_alert_type">Alert</string>
     <string name="alert_call">Call</string>
     <string name="alert_alarm">Alarm</string>
+    <string name="alert_notify">Notify</string>
     <string name="repeat_once">Once</string>
     <string name="repeat_daily">Every day</string>
     <string name="repeat_weekdays">Weekdays (Mon–Fri)</string>
@@ -88,7 +90,7 @@
     <string name="section_call_popup">Call popup</string>
     <string name="label_popup_permission">Full-screen call</string>
     <string name="label_notifications">Notifications</string>
-    <string name="summary_notifications">Calls and alarms arrive on time</string>
+    <string name="summary_notifications">Calls, alarms and notifications arrive on time</string>
     <string name="status_on">On</string>
     <string name="status_off">Off</string>
     <string name="popup_note_on">Calls can pop up over other apps and the lock screen.</string>
@@ -98,6 +100,13 @@
     <string name="about_description">Reminders call you at the right time. Tap any reminder to edit it.</string>
     <string name="about_version">Remember %1$s</string>
     <string name="voice_test_sample">Hi. This is your reminder.</string>
+    <string name="voice_pick_hint">Tap a voice to use it, or tap play to hear a sample.</string>
+    <string name="voice_gender_male">Male</string>
+    <string name="voice_gender_female">Female</string>
+    <string name="voice_gender_other">Voice</string>
+    <string name="voice_online">Online</string>
+    <string name="voice_offline">On-device</string>
+    <string name="cd_play_voice">Play sample</string>
 
     <string name="call_subtitle">Incoming reminder call</string>
     <string name="alarm_subtitle">Alarm</string>
@@ -109,6 +118,9 @@
     <string name="call_status_speaking">Speaking your reminder…</string>
     <string name="channel_calls_name">Reminder calls</string>
     <string name="channel_calls_description">Incoming reminder calls</string>
+    <string name="channel_notify_name">Reminder notifications</string>
+    <string name="channel_notify_description">Reminders set to Notify</string>
+    <string name="notify_text">Tap Done or Snooze 10 min.</string>
     <string name="default_reminder_title">Reminder</string>
 
     <!-- ===== Old Road ===== -->

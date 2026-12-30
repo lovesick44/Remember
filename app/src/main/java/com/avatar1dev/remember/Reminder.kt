@@ -23,6 +23,7 @@ data class Reminder(
         const val REPEAT_WEEKLY = 3
         const val ALERT_CALL = "call"
         const val ALERT_ALARM = "alarm"
+        const val ALERT_NOTIFY = "notify"
     }
 }
 

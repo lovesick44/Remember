@@ -28,6 +28,27 @@ object Voices {
         "cfn", "afs", "pte"
     )
 
+    // Friendly caller names shown in the voice list instead of "Male 1", "Female 1".
+    private val MALE_NAMES = listOf(
+        "Aarav", "Kabir", "Arjun", "Rohan", "Vikram", "Dev", "Ishaan", "Aditya", "Karan", "Veer",
+        "Siddharth", "Raghav", "Nikhil", "Yash", "Manav", "Dhruv", "Aryan", "Rudra", "Om", "Kunal"
+    )
+    private val FEMALE_NAMES = listOf(
+        "Ananya", "Meera", "Kavya", "Priya", "Diya", "Riya", "Sana", "Tara", "Nisha", "Aisha",
+        "Ishita", "Sneha", "Anika", "Pooja", "Neha", "Shruti", "Mira", "Lavanya", "Zoya", "Divya"
+    )
+    private val OTHER_NAMES = listOf(
+        "Ari", "Kai", "Zara", "Rey", "Nova", "Ira", "Neel", "Ovi", "Sia", "Rumi",
+        "Taj", "Indie", "Lumi", "Noor", "Veda", "Kiran", "Avi", "Sami", "Rae", "Juno"
+    )
+
+    // Plain name for the first 20 voices of a group, then " 2", " 3", ... for extra voices.
+    private fun friendly(pool: List<String>, index: Int): String {
+        val base = pool[index % pool.size]
+        val round = index / pool.size
+        return if (round == 0) base else base + " " + (round + 1)
+    }
+
     // "Male", "Female", or null when the name does not tell.
     fun genderOf(name: String): String? {
         val n = name.lowercase(Locale.ROOT)
@@ -87,16 +108,16 @@ object Voices {
         val candidates = bySpeaker.values.toList()
         val result = ArrayList<RealVoice>()
         sorted(candidates.filter { genderOf(it.name) == "Male" }).forEachIndexed { i, v ->
-            result += RealVoice(v.name, "Male", "Male " + (i + 1) + onlineSuffix(v), v.isNetworkConnectionRequired)
+            result += RealVoice(v.name, "Male", friendly(MALE_NAMES, i), v.isNetworkConnectionRequired)
         }
         sorted(candidates.filter { genderOf(it.name) == "Female" }).forEachIndexed { i, v ->
-            result += RealVoice(v.name, "Female", "Female " + (i + 1) + onlineSuffix(v), v.isNetworkConnectionRequired)
+            result += RealVoice(v.name, "Female", friendly(FEMALE_NAMES, i), v.isNetworkConnectionRequired)
         }
 
         if (result.isEmpty()) {
             // This engine does not tell the gender. List its real voices with plain names.
             sorted(candidates).forEachIndexed { i, v ->
-                result += RealVoice(v.name, "", "Voice " + (i + 1) + onlineSuffix(v), v.isNetworkConnectionRequired)
+                result += RealVoice(v.name, "", friendly(OTHER_NAMES, i), v.isNetworkConnectionRequired)
             }
         }
         return result
@@ -135,6 +156,4 @@ object Voices {
         return false
     }
 
-    private fun onlineSuffix(v: Voice): String =
-        if (v.isNetworkConnectionRequired) " (online)" else ""
 }
