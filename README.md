@@ -2,7 +2,7 @@
 
 An Android reminder app that calls you.
 
-- **Call reminders**: at the set time the phone rings like an incoming call. Answer and the app speaks the reminder out loud in the caller voice you picked. Then tap **Done** or **Snooze 10 min**. While the call screen is open the notification is hidden, so the reminder never shows twice; if you leave the call screen while it is still ringing, one notification with Answer / Decline stays in the status bar.
+- **Call reminders**: at the set time the phone rings like an incoming call. Answer and the app speaks the reminder out loud in the caller voice you picked — the title, then the note if there is one; long reminders are read out in full (split into parts and queued, so text-to-speech limits do not cut them off). Then tap **Done** or **Snooze 10 min**. While the call screen is open the notification is hidden, so the reminder never shows twice; if you leave the call screen while it is still ringing, one notification with Answer / Decline stays in the status bar.
 - **Alarm reminders**: ring with the phone's alarm sound and show **Dismiss** / **Snooze 10 min** straight away.
 - **Notify reminders**: a third alert mode. No call or alarm screen: at the set time a notification appears in the status bar with **Done** and **Snooze 10 min**. Pick Call, Alarm or Notify in the reminder sheet, or say "notify" when adding by voice.
 - **Snooze** rings the same reminder again 10 minutes later. A repeating reminder then goes back to its normal schedule; a one-time reminder is done after the snooze.
@@ -13,7 +13,7 @@ An Android reminder app that calls you.
 - **Single + / mic dock**: one floating pill on Today and All with the add (+) button and the record (mic) button side by side.
 - **Road** tab ("The Old Road"): a jungle journey where every day is a stone on the map. Green stones are fully done, amber stones were missed, grey stones are rest days, and gates every 15 days are marked with ◆. Walked days earn relics, chapters (Fig Roots, Lotus Marsh, Canopy Walk, Moon Highlands) advance along the path, and each day holds its tasks, note, missed-yesterday carry-over ("Bring to today") and sealed notes that open 15 days later.
 - **Pip the pangolin**: a small companion drawn on the call screen and on today's stone; Pip reacts to what is done, waiting or missed. You can turn Pip off in Settings → Check-in & Pip.
-- **Add by voice**: tap the mic button on the Today/All tabs and say a reminder ("Remind me to call mom tomorrow at 7 pm"). The reminder sheet opens prefilled with the title and time; a note field is available too.
+- **Add by voice**: tap the mic button on the Today/All tabs and say a reminder. "Remind me about take medicine" or just "about take medicine" sets the title; "today", "tomorrow", "in 3 days", "on the 25th", "25 December", "December 25" or "25/12" set the date; "once", "daily", "twice", "4 times a day" or "every Monday" set the repeat (times a day ring evenly spaced from the reminder's own time); "call" is the default alert, say "by call", "alarm" or "notify" to pick it, and "note bring the file" fills the optional note. The reminder sheet opens prefilled with everything heard so you can check it before saving.
 - **Spoken check-in**: after a call reminder finishes speaking, the app listens for "Done" or "Not yet" ("Snooze" also works) and records the result on that day's stone. It can be turned off in Settings → Check-in & Pip; the Done / Not yet buttons always work as a fallback.
 
 ## Build the APK from GitHub (no Android Studio)

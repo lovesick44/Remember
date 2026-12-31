@@ -165,6 +165,7 @@ class MainActivity : AppCompatActivity() {
     private val tileValues = HashMap<Int, TextView>()
     private var chosenAt: Long = 0L
     private var chosenRepeat: Int = Reminder.REPEAT_NONE
+    private var chosenTimes: Int = 0
     private var chosenAlert: String = Reminder.ALERT_CALL
     private var editingId: Long? = null
     private var pendingSave: PendingSave? = null
@@ -194,7 +195,8 @@ class MainActivity : AppCompatActivity() {
         val repeat: Int,
         val alertType: String,
         val note: String,
-        val editingId: Long?
+        val editingId: Long?,
+        val timesPerDay: Int = 0
     )
 
     private val notifPermission = registerForActivityResult(
@@ -451,6 +453,8 @@ class MainActivity : AppCompatActivity() {
         editingId = item?.id
         chosenAt = item?.at ?: prefill?.at ?: nextMinute()
         chosenRepeat = item?.repeat ?: prefill?.repeat ?: Reminder.REPEAT_NONE
+        chosenTimes = item?.timesPerDay ?: prefill?.timesPerDay ?: 0
+        if (chosenRepeat == Reminder.REPEAT_DAILY_TIMES && chosenTimes < 2) chosenTimes = 2
         chosenAlert = item?.alertType ?: prefill?.alertType ?: Reminder.ALERT_CALL
 
         val dialog = BottomSheetDialog(this)
@@ -469,9 +473,9 @@ class MainActivity : AppCompatActivity() {
         titleView.setText(if (item == null) R.string.form_new_reminder else R.string.form_edit_reminder)
         titleInput.setText(item?.title ?: prefill?.title.orEmpty())
         titleInput.setSelection(titleInput.text.length)
-        noteInput.setText(item?.note.orEmpty())
+        noteInput.setText(item?.note ?: prefill?.note.orEmpty())
         timeLabel.text = fmt.format(Date(chosenAt))
-        repeatLabel.text = repeatText(chosenRepeat)
+        repeatLabel.text = repeatText(chosenRepeat, chosenTimes)
         saveButton.setText(if (item == null) R.string.action_add_reminder else R.string.action_save_changes)
         alertGroup.check(
             when (chosenAlert) {
@@ -505,15 +509,41 @@ class MainActivity : AppCompatActivity() {
             }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show()
         }
 
+        // Picks how many times a day (2, 3, 4 or 6), then sets the repeat rule.
+        fun pickTimesPerDay() {
+            val choices = Repeats.timesChoices
+            val labels = choices.map { timesText(it) }.toTypedArray()
+            val start = choices.indexOf(chosenTimes).coerceAtLeast(0)
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.repeat_times_daily_pick)
+                .setSingleChoiceItems(labels, start) { d, which ->
+                    chosenRepeat = Reminder.REPEAT_DAILY_TIMES
+                    chosenTimes = choices[which]
+                    repeatLabel.text = repeatText(chosenRepeat, chosenTimes)
+                    d.dismiss()
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+        }
+
         repeatRow.setOnClickListener {
-            val labels = Repeats.all.map { repeatText(it) }.toTypedArray()
-            val checked = Repeats.all.indexOf(chosenRepeat).coerceAtLeast(0)
+            val options = ArrayList<Pair<Int, String>>()
+            for (v in Repeats.all) options.add(v to repeatText(v, chosenTimes))
+            options.add(Reminder.REPEAT_DAILY_TIMES to getString(R.string.repeat_times_daily_pick))
+            val labels = options.map { it.second }.toTypedArray()
+            val checked = options.indexOfFirst { it.first == chosenRepeat }.coerceAtLeast(0)
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.label_repeat)
                 .setSingleChoiceItems(labels, checked) { d, which ->
-                    chosenRepeat = Repeats.all[which]
-                    repeatLabel.text = repeatText(chosenRepeat)
                     d.dismiss()
+                    val picked = options[which].first
+                    if (picked == Reminder.REPEAT_DAILY_TIMES) {
+                        pickTimesPerDay()
+                    } else {
+                        chosenRepeat = picked
+                        chosenTimes = 0
+                        repeatLabel.text = repeatText(chosenRepeat, chosenTimes)
+                    }
                 }
                 .setNegativeButton(R.string.action_cancel, null)
                 .show()
@@ -545,7 +575,10 @@ class MainActivity : AppCompatActivity() {
         if (chosenAt <= System.currentTimeMillis()) {
             chosenAt = nextMinute()
         }
-        val draft = PendingSave(title, chosenAt, chosenRepeat, chosenAlert, noteInput.text.toString().trim(), editingId)
+        val draft = PendingSave(
+            title, chosenAt, chosenRepeat, chosenAlert, noteInput.text.toString().trim(), editingId,
+            timesPerDay = if (chosenRepeat == Reminder.REPEAT_DAILY_TIMES) chosenTimes.coerceAtLeast(2) else 0
+        )
 
         if (needsNotificationPermission()) {
             val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -594,7 +627,8 @@ class MainActivity : AppCompatActivity() {
                     repeat = draft.repeat,
                     alertType = draft.alertType,
                     snoozeAt = 0L,
-                    note = draft.note
+                    note = draft.note,
+                    timesPerDay = draft.timesPerDay
                 )
                 ReminderStore.update(this, updated)
                 AlarmScheduler.schedule(this, updated)
@@ -603,7 +637,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } else {
-            val r = ReminderStore.add(this, draft.title, draft.at, draft.repeat, draft.alertType, draft.note)
+            val r = ReminderStore.add(this, draft.title, draft.at, draft.repeat, draft.alertType, draft.note, draft.timesPerDay)
             AlarmScheduler.schedule(this, r)
             if (!notifyDenied) {
                 Toast.makeText(this, R.string.msg_reminder_set, Toast.LENGTH_SHORT).show()
@@ -726,6 +760,7 @@ class MainActivity : AppCompatActivity() {
             Reminder.REPEAT_DAILY -> getString(R.string.repeat_daily)
             Reminder.REPEAT_WEEKDAYS -> getString(R.string.repeat_weekdays_short)
             Reminder.REPEAT_WEEKLY -> getString(R.string.repeat_weekly)
+            Reminder.REPEAT_DAILY_TIMES -> timesText(r.timesPerDay)
             else -> getString(R.string.repeat_once)
         }
         val alert = getString(
@@ -746,11 +781,17 @@ class MainActivity : AppCompatActivity() {
         return c.timeInMillis
     }
 
-    private fun repeatText(value: Int): String = when (value) {
+    private fun repeatText(value: Int, times: Int = 0): String = when (value) {
         Reminder.REPEAT_DAILY -> getString(R.string.repeat_daily)
         Reminder.REPEAT_WEEKDAYS -> getString(R.string.repeat_weekdays)
         Reminder.REPEAT_WEEKLY -> getString(R.string.repeat_weekly)
+        Reminder.REPEAT_DAILY_TIMES -> timesText(times)
         else -> getString(R.string.repeat_once)
+    }
+
+    private fun timesText(times: Int): String {
+        val n = times.coerceIn(2, 6)
+        return if (n == 2) getString(R.string.repeat_twice_daily) else getString(R.string.repeat_times_daily_fmt, n)
     }
 
     // ---- Settings: alerts ----

@@ -26,7 +26,7 @@ object ReminderFire {
         if (found.at > now + 60_000L) return false
         if (found.repeat != Reminder.REPEAT_NONE) {
             // Move a repeating reminder to its next time.
-            val updated = found.copy(at = Repeats.nextAt(found.at, found.repeat, now))
+            val updated = found.copy(at = Repeats.nextAt(found.at, found.repeat, now, found.timesPerDay))
             ReminderStore.update(context, updated)
             AlarmScheduler.schedule(context, updated)
         } else {
@@ -57,7 +57,8 @@ object ReminderFire {
                 starred = base?.starred ?: false,
                 category = base?.category ?: "General",
                 alertType = base?.alertType ?: Reminder.ALERT_CALL,
-                snoozeAt = snoozeAt
+                snoozeAt = snoozeAt,
+                note = base?.note ?: ""
             )
             ReminderStore.put(context, restored)
             AlarmScheduler.schedule(context, restored)

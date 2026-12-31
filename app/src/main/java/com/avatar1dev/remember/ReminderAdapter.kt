@@ -76,7 +76,7 @@ class ReminderAdapter(
         holder.titleText.text = item.title
         holder.itemView.alpha = if (item.enabled) 1f else 0.55f
 
-        val repeat = repeatLabel(context, item.repeat)
+        val repeat = repeatLabel(context, item.repeat, item.timesPerDay)
         holder.metaText.text = if (showAlert) {
             val alert = when (item.alertType) {
                 Reminder.ALERT_ALARM -> context.getString(R.string.alert_alarm)
@@ -115,10 +115,14 @@ class ReminderAdapter(
         }
     }
 
-    private fun repeatLabel(context: Context, repeat: Int): String = when (repeat) {
+    private fun repeatLabel(context: Context, repeat: Int, timesPerDay: Int): String = when (repeat) {
         Reminder.REPEAT_DAILY -> context.getString(R.string.repeat_daily)
         Reminder.REPEAT_WEEKDAYS -> context.getString(R.string.repeat_weekdays_short)
         Reminder.REPEAT_WEEKLY -> context.getString(R.string.repeat_weekly)
+        Reminder.REPEAT_DAILY_TIMES -> {
+            val n = timesPerDay.coerceIn(2, 6)
+            if (n == 2) context.getString(R.string.repeat_twice_daily) else context.getString(R.string.repeat_times_daily_fmt, n)
+        }
         else -> context.getString(R.string.repeat_once)
     }
 

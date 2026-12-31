@@ -106,15 +106,18 @@ class CallActivity : AppCompatActivity() {
                     override fun onStart(utteranceId: String?) {}
 
                     override fun onDone(utteranceId: String?) {
+                        if (isPartialSpeech(utteranceId)) return
                         runOnUiThread { onReminderSpoken() }
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
+                        if (isPartialSpeech(utteranceId)) return
                         runOnUiThread { onReminderSpoken() }
                     }
 
                     override fun onError(utteranceId: String?, errorCode: Int) {
+                        if (isPartialSpeech(utteranceId)) return
                         runOnUiThread { onReminderSpoken() }
                     }
                 })
@@ -358,7 +361,15 @@ class CallActivity : AppCompatActivity() {
             after.translationY = 0f
             after.visibility = View.VISIBLE
         }
-        speak(title)
+        speak(speechText())
+    }
+
+    // What the call reads out: the reminder title, then the note if there is one.
+    private fun speechText(): String {
+        val n = fired?.note.orEmpty().trim()
+        if (n.isEmpty()) return title.trim()
+        val head = title.trim().trimEnd('.', '!', '?')
+        return if (head.isEmpty()) n else head + ". " + n
     }
 
     // Snooze rings the same reminder again in 10 minutes instead of adding a new one.
@@ -414,10 +425,47 @@ class CallActivity : AppCompatActivity() {
         if (ttsReady) speakNow(text) else pendingSpeak = text
     }
 
+    // A partial chunk of a long reminder: more chunks are queued after it.
+    private fun isPartialSpeech(utteranceId: String?): Boolean =
+        utteranceId != null && utteranceId.startsWith(TTS_ID_PREFIX) && !utteranceId.endsWith(TTS_ID_LAST)
+
     private fun speakNow(text: String) {
         val engine = tts ?: return
         Voices.apply(engine, voiceName, voiceFemale)
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "remember_tts_" + System.currentTimeMillis())
+        val spoken = text.trim().ifEmpty { getString(R.string.default_reminder_title) }
+        val chunks = splitForSpeech(spoken)
+        val base = TTS_ID_PREFIX + System.currentTimeMillis() + "_"
+        for ((i, chunk) in chunks.withIndex()) {
+            val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val id = base + if (i == chunks.lastIndex) TTS_ID_LAST else "part" + i
+            engine.speak(chunk, mode, null, id)
+        }
+    }
+
+    // Text-to-speech engines only read a limited length per call (about 4000 characters), and some
+    // cut long text short. Long reminders are split at sentence ends, then at spaces, and queued.
+    private fun splitForSpeech(text: String): List<String> {
+        val max = (TextToSpeech.getMaxSpeechInputLength() - 100).coerceAtLeast(500)
+        if (text.length <= max) return listOf(text)
+        val out = ArrayList<String>()
+        var rest = text.trim()
+        while (rest.length > max) {
+            val window = rest.substring(0, max)
+            val sentence = maxOf(
+                window.lastIndexOf(". "), window.lastIndexOf("! "), window.lastIndexOf("? "),
+                window.lastIndexOf("."), window.lastIndexOf("\n")
+            )
+            val cut = when {
+                sentence > max / 2 -> sentence + 1
+                window.lastIndexOf(' ') > max / 2 -> window.lastIndexOf(' ')
+                else -> max
+            }
+            val piece = rest.substring(0, cut).trim()
+            if (piece.isNotEmpty()) out.add(piece)
+            rest = rest.substring(cut).trim()
+        }
+        if (rest.isNotEmpty()) out.add(rest)
+        return out
     }
 
     // ---- Done / Not yet ----
@@ -674,6 +722,8 @@ class CallActivity : AppCompatActivity() {
         const val EXTRA_DECLINE = "decline"
         const val EXTRA_ALERT = "alert"
         private const val CHANNEL_ID = "reminder_calls_v2"
+        private const val TTS_ID_PREFIX = "remember_tts_"
+        private const val TTS_ID_LAST = "last"
 
         fun notifyId(id: Long): Int = (id % Int.MAX_VALUE).toInt()
 

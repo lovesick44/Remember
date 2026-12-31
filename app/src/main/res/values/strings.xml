@@ -266,4 +266,7 @@
     <string name="checkin_value_on">Spoken check-in</string>
     <string name="checkin_value_on_pip">Check-in + Pip</string>
     <string name="checkin_value_pip">Pip only</string>
+    <string name="repeat_twice_daily">Twice a day</string>
+    <string name="repeat_times_daily_fmt">%1$d times a day</string>
+    <string name="repeat_times_daily_pick">Times a day…</string>
 </resources>
