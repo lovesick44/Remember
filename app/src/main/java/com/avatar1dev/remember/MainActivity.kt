@@ -142,8 +142,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dynamicColorSwitch: MaterialSwitch
     private lateinit var dynamicColorSummary: TextView
     private lateinit var voiceStatus: TextView
-    private lateinit var testVoiceButton: MaterialButton
-    private lateinit var ttsSettingsButton: MaterialButton
     private lateinit var popupCard: ViewGroup
     private lateinit var popupStatus: TextView
     private lateinit var popupSettingsButton: MaterialButton
@@ -175,7 +173,6 @@ class MainActivity : AppCompatActivity() {
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    private var pendingSample: String? = null
     private var realVoices: List<RealVoice> = emptyList()
 
     private val fmt = SimpleDateFormat("EEE, dd MMM, HH:mm", Locale.getDefault())
@@ -277,8 +274,6 @@ class MainActivity : AppCompatActivity() {
         dynamicColorSwitch = findViewById(R.id.dynamicColorSwitch)
         dynamicColorSummary = findViewById(R.id.dynamicColorSummary)
         voiceStatus = findViewById(R.id.voiceStatus)
-        testVoiceButton = findViewById(R.id.testVoiceButton)
-        ttsSettingsButton = findViewById(R.id.ttsSettingsButton)
         popupCard = findViewById(R.id.popupCard)
         popupStatus = findViewById(R.id.popupStatus)
         popupSettingsButton = findViewById(R.id.popupSettingsButton)
@@ -343,10 +338,6 @@ class MainActivity : AppCompatActivity() {
         // ALERTS
         popupSettingsButton.setOnClickListener { openFullScreenSettings() }
         notifSettingsButton.setOnClickListener { openNotificationSettings() }
-
-        // VOICE
-        testVoiceButton.setOnClickListener { testVoice() }
-        ttsSettingsButton.setOnClickListener { openPhoneVoiceSettings() }
 
         // APPEARANCE
         val canDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -995,10 +986,6 @@ class MainActivity : AppCompatActivity() {
                 ttsReady = true
                 runOnUiThread {
                     populateVoices()
-                    pendingSample?.let {
-                        runTestVoice(it)
-                        pendingSample = null
-                    }
                 }
             } else {
                 runOnUiThread { voiceStatus.setText(R.string.voice_status_engine_failed) }
@@ -1218,24 +1205,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun testVoice() {
-        val sample = getString(R.string.voice_test_sample)
-        if (tts == null) {
-            pendingSample = sample
-            initTts()
-            return
-        }
-        if (ttsReady && realVoices.isNotEmpty()) runTestVoice(sample) else pendingSample = sample
-    }
-
-    private fun runTestVoice(text: String) {
-        val engine = tts ?: return
-        val name = AppPrefs.voiceName(this).ifEmpty { realVoices.firstOrNull()?.name ?: "" }
-        val female = realVoices.firstOrNull { it.name == name }?.isFemale ?: AppPrefs.voiceFemale(this)
-        Voices.apply(engine, name, female)
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voice_test_" + System.currentTimeMillis())
     }
 
     private fun openPhoneVoiceSettings() {
